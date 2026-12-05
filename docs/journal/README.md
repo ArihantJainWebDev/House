@@ -142,3 +142,53 @@ Append new entries below, newest last.
 - `guard-secrets-and-kiro` still calls plain `python`; harmless because `scripts/guard.py` uses only the standard library.
 - CP0 exists only in the working tree until the Owner tests and accepts it.
 **Commit:** none yet: pending Owner test. HEAD is `b1840be` on `milestone/m01-brain`. Pushed: no.
+
+## 2026-12-05 — CP1 (m01 tasks 2.1–2.8) — Provider layer and fallback, plus a CP0 CI defect
+
+**Session goal:** Close the CP1 gate for the provider layer and hand it to the Owner uncommitted. First investigate and fix the failed GitHub Actions run for CP0.
+**Tasks attempted:** 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7 (built earlier this session by sub-agents, uncommitted) and 2.8 (the CP1 gate). Also an unplanned fix to a CP0 test (task 1.5/1.6 area): see Bugs found.
+**What was built:**
+- `src/mellow/ports/chat_model.py` (2.1): the `ChatModel` protocol and its types: `ModelRef`, `Message`, `ToolSpec`, `CallOptions`, `ModelRequest`, the five events (`TextDelta`, `ToolCallEvent`, `UsageReport`, `Completed`, `ErrorEvent`), `ModelTask`, `is_terminal`. Types only.
+- `src/mellow/adapters/provider_fake.py` (2.2): `ScriptedChatModel` and script builders (text, truncated, tool call, error, text then error). One script per `stream()` call; counts cancelled and completed streams.
+- `src/mellow/adapters/http_model.py` and `src/mellow/adapters/sse.py` (2.3): one httpx-based OpenAI-compatible adapter for Groq, OpenRouter, NVIDIA and the local server, with a line splitter and a stream translator. `Completed` needs a `finish_reason` and `[DONE]`. Failed responses are classified from the status number only.
+- `src/mellow/domain/providers/errors.py` (2.4): eleven `ProviderErrorCode` values with one table giving each a fixed retryable flag and safe message; classification by HTTP status and by exception class names.
+- `src/mellow/domain/providers/selection.py` (2.5): pure `resolve_chain` and `decide_next` (`TryNext`, `FailFast`, `Exhausted`).
+- `src/mellow/domain/providers/layer.py` (2.6): `ProviderLayer`, which streams over the chain, fails over only before any content has been forwarded, and writes one `ModelCallRecord` per attempt to an injected recorder.
+- Tests (2.2 to 2.7): `tests/unit/test_chat_model_types.py`, `test_provider_fake.py`, `test_http_model.py`, `test_sse_parser.py`, `test_provider_errors.py`, `test_provider_selection.py`, `test_provider_layer.py`; `tests/property/test_provider_error_safety.py`; `tests/contract/test_chat_model.py` (one suite, run against the fake and the HTTP adapter).
+- This session (2.8): `tests/architecture/test_layers.py` changed (the CI fix); `docs/user-testing/m01-cp1-providers.md`, `docs/evidence/m01-cp1-providers.md`, `docs/decisions/0004-ci-defect-in-accepted-checkpoint.md`; dated addenda on the two CP0 records; index rows in `docs/user-testing/README.md`, `docs/evidence/README.md` and `docs/decisions/README.md`.
+- Deliberately not built: any wiring from settings to the layer, any trace, any chat command, tools, memory.
+**Tests run:**
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\mellow-verify.exe` | `local`: exit 0; architecture PASS (`Contracts: 5 kept, 0 broken.`), tests PASS (`866 passed, 2 skipped in 11.50s`), evaluation NOT AVAILABLE |
+| `.\.venv\Scripts\mellow-verify.exe --strict` | `local`: exit 1; evaluation FAIL (unavailable counts as failure) |
+| `.\.venv\Scripts\python.exe -m pytest -q` | `mock`/`local`: `866 passed, 2 skipped in 12.64s` (778 unit, 3 property, 79 contract + 2 skipped, 6 architecture) |
+| `.\.venv\Scripts\python.exe -m pytest tests/contract -v -rs` | `mock`: `79 passed, 2 skipped`; `fake` 39 passed, `http` 37 passed + 2 skipped, 3 HTTP-only timeout checks |
+| `.\.venv\Scripts\lint-imports.exe` | `local`: exit 0, `5 kept, 0 broken.` |
+| Probe `import mellow.adapters.http_model` in `domain/providers`, then lint, delete, lint | `local`: exit 1, `3 kept, 2 broken` (Rules 2 and 3 both forbid it); after deleting, `5 kept, 0 broken.` |
+| Suite with `PYTHONIOENCODING=cp1252`, `PYTHONUTF8=0`, output to a file | `local`: `866 passed, 2 skipped in 9.08s` |
+| Old CP0 suite under the system-Python layout (base interpreter, no venv) | `local`: `4 failed, 860 passed, 2 skipped`; all 4 in `tests/architecture/test_layers.py` |
+| New suite under the same layout | `local`: `866 passed, 2 skipped in 11.75s` |
+| Guide snippets T2 to T7 extracted from the guide and run | `mock` (T3, T4, T5), `local` (T6, T7 stub run): output matched the guide's Expect text |
+**Evaluation:** not run. The harness is m01 tasks 7.1–7.6; the stage reports NOT AVAILABLE.
+**Bugs found:**
+- **CP0 CI failure (real).** GitHub Actions `verify`, run `47497360718`, commit `0b7c922`: failure on Python 3.12 and 3.13, `Verify` step exit 1 after about 5 seconds. The log could not be read. The suspected cause, reproduced here: `tests/architecture/test_layers.py` built the path `Path(sys.executable).parent / "lint-imports.exe"`, which exists only inside a virtualenv. Under a system-Python layout the 4 architecture tests fail with `FileNotFoundError`. Found by auditing the tests after the failure report, and reproduced by running the old suite with the base interpreter. Fix: build `[sys.executable, "-c", "from importlinter.cli import lint_imports_command; lint_imports_command()", "--config", "pyproject.toml"]`, as `mellow.verify` already did. The existence test became "the interpreter can import `importlinter.cli`". Two regression tests were added and fail (`2 failed, 4 passed`) when the old builder is substituted. While fixing it a helper `_run` was found to overwrite `PYTHONPATH` instead of extending it; it now prepends. **Confirmed:** the defect and the fix locally. **Inferred:** that this is what failed on GitHub. **Not verified:** any GitHub run. The cp1252 hypothesis was tested and not supported.
+- The CP0 evidence had listed the workflow as "never run on GitHub". CP0 was accepted on local verification; the workflow failed on its first run. This is recorded as an addendum, not by editing the earlier text.
+- Observed while documenting: the HTTP adapter yields `ErrorEvent(code='unknown')` for a `302` reply (mock transport), although the contract test's docstring says `unknown` is not reachable through HTTP. The contract suite therefore skips an `unknown` case that the adapter can produce. Not fixed in this task; listed in the evidence record.
+- Observed from the code: after a normal `Completed` through `ProviderLayer`, the fake model reports `cancelled_streams 1`, `completed_streams 0`, because the layer closes the upstream stream after the final event. Real, harmless, and recorded as a limitation; the `ModelCallRecord` outcome is `completed`.
+- Observed from the code: `OSError` is in the connection class names, so any `OSError` in the adapter's request path is classed `connection` and is retryable.
+- Observed from the code: one defensive branch in `ProviderError.__post_init__` is unreachable by design (`pragma: no cover`). No other unreachable branch was identified by this session.
+- No property-test counterexample or seed was produced in this session.
+**Decisions:** [0004](../decisions/0004-ci-defect-in-accepted-checkpoint.md): a CI defect in an accepted, pushed checkpoint is fixed forward in the next checkpoint's uncommitted tree with a dated addendum, not by an early push or by rewriting history. The Owner's recorded CP0 answers and verdict were not changed.
+**Assumptions still unverified:**
+- The CP0 CI failure is caused by the interpreter-layout defect and the fix turns CI green. Unverified until a push is approved and a GitHub run is green.
+- Python 3.12 and 3.13 run the code. Not run anywhere.
+- The three hosted base URLs (Groq, OpenRouter, NVIDIA) are right. Written from memory.
+- Real providers send `[DONE]`, a non-null `finish_reason` before it, and a final usage chunk when asked. Only a hand-written stub stream was parsed.
+- No result in this entry is `live`.
+**Known limitations:**
+- No chat, trace, tool, memory or evaluation scoring. The layer is not wired to settings; `MELLOW_CHAT_MODELS` is read and unused.
+- The contract suite exercises the HTTP adapter through `httpx.MockTransport`, not a socket (task 2.7 says "local stub server").
+- Fallback only before content is forwarded; an unrecognised error is fatal.
+- CP1 exists only in the working tree until the Owner tests and accepts it.
+**Commit:** none yet: pending Owner test. HEAD is `0b7c922` on `milestone/m01-brain` (the CP0 commit). Pushed: no.

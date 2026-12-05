@@ -90,35 +90,35 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
 
 ### 2. Provider layer (CP1)
 
-- [ ] 2.1 Define `ports/chat_model.py`: the `ChatModel` protocol with a streaming method, plus `ModelRequest`, `ModelEvent` variants (text delta, tool call, usage report, completion, error), `CallOptions` and `ModelTask`. Types only, no I/O.
+- [x] 2.1 Define `ports/chat_model.py`: the `ChatModel` protocol with a streaming method, plus `ModelRequest`, `ModelEvent` variants (text delta, tool call, usage report, completion, error), `CallOptions` and `ModelTask`. Types only, no I/O.
   - _Depends on: 1.3_
   - _Requirements: 4.1, 4.2_
 
-- [ ] 2.2 Implement `adapters/provider_fake.py`: a scripted `ChatModel` replaying fixed sequences — normal stream, truncated stream, single tool call, multiple tool rounds, retryable failure, non-retryable failure, usage report. Deterministic, no network.
+- [x] 2.2 Implement `adapters/provider_fake.py`: a scripted `ChatModel` replaying fixed sequences — normal stream, truncated stream, single tool call, multiple tool rounds, retryable failure, non-retryable failure, usage report. Deterministic, no network.
   - _Depends on: 2.1_
   - _Requirements: 1.6, 4.7, 5.3, 5.4_
 
-- [ ] 2.3 Implement `adapters/http_model.py`: one async OpenAI-compatible adapter over httpx serving Groq, OpenRouter, NVIDIA and the local server from `LOCAL_BASE_URL`. Parse the SSE stream into `ModelEvent`s including tool-call deltas and usage; enforce timeouts; support cancellation; require an explicit completion signal.
+- [x] 2.3 Implement `adapters/http_model.py`: one async OpenAI-compatible adapter over httpx serving Groq, OpenRouter, NVIDIA and the local server from `LOCAL_BASE_URL`. Parse the SSE stream into `ModelEvent`s including tool-call deltas and usage; enforce timeouts; support cancellation; require an explicit completion signal.
   - _Depends on: 2.1_
   - _Requirements: 4.3, 5.1, 5.2, 5.5_
 
-- [ ] 2.4 Implement `domain/providers/errors.py`: normalise every provider failure into typed variants carrying a short code and a safe message, classified retryable (timeout, connection, 429, 5xx, malformed stream) or fatal (401, 403, 404, 422, configuration). Raw bodies, headers and keys are never included.
+- [x] 2.4 Implement `domain/providers/errors.py`: normalise every provider failure into typed variants carrying a short code and a safe message, classified retryable (timeout, connection, 429, 5xx, malformed stream) or fatal (401, 403, 404, 422, configuration). Raw bodies, headers and keys are never included.
   - _Depends on: 2.1, 1.3_
   - _Requirements: 4.5_
 
-- [ ] 2.5 Implement `domain/providers/selection.py`: resolve the ordered chain for a task from settings, try entries in order, fail over on retryable failures, fail fast on fatal ones, and return a single typed error when the chain is exhausted. Pure decision logic; the chain and the failure outcomes are inputs.
+- [x] 2.5 Implement `domain/providers/selection.py`: resolve the ordered chain for a task from settings, try entries in order, fail over on retryable failures, fail fast on fatal ones, and return a single typed error when the chain is exhausted. Pure decision logic; the chain and the failure outcomes are inputs.
   - _Depends on: 2.4, 1.4_
   - _Requirements: 4.2, 4.4, 4.5_
 
-- [ ] 2.6 Implement `domain/providers/layer.py`: the Provider Layer facade combining selection and the adapters, emitting one model-call record per attempt with provider, model, task, latency, token usage when reported and fallback status. The trace emitter is injected, not imported.
+- [x] 2.6 Implement `domain/providers/layer.py`: the Provider Layer facade combining selection and the adapters, emitting one model-call record per attempt with provider, model, task, latency, token usage when reported and fallback status. The trace emitter is injected, not imported.
   - _Depends on: 2.5, 2.3, 2.2_
   - _Requirements: 4.1, 4.2, 4.6_
 
-- [ ] 2.7 Write `tests/contract/test_chat_model.py`: one contract suite both `http_model` (against a local stub server, no network) and `provider_fake` must pass, covering streaming, tool-call events, usage, truncation, cancellation, timeout and each error classification.
+- [x] 2.7 Write `tests/contract/test_chat_model.py`: one contract suite both `http_model` (against a local stub server, no network) and `provider_fake` must pass, covering streaming, tool-call events, usage, truncation, cancellation, timeout and each error classification.
   - _Depends on: 2.6_
   - _Requirements: 2.3, 4.1, 4.3, 4.7, 5.3, 5.4, 5.5_
 
-- [ ] 2.8 **CP1 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp1-providers.md`. Commit `checkpoint(m01): add provider layer and fallback` and push.
+- [x] 2.8 **CP1 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp1-providers.md`. Commit `checkpoint(m01): add provider layer and fallback` and push.
   - _Depends on: 2.7_
   - _Requirements: 1.1, 1.2, 3.2_
 

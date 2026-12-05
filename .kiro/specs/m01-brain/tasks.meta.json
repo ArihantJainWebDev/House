@@ -96,6 +96,102 @@
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1796454747526
       }
+    ],
+    "2.1 Define `ports/chat_model.py`: the `ChatModel` protocol with a streaming method, plus `ModelRequest`, `ModelEvent` variants (text delta, tool call, usage report, completion, error), `CallOptions` and `ModelTask`. Types only, no I/O.": [
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796457993001
+      },
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458131733
+      }
+    ],
+    "2.4 Implement `domain/providers/errors.py`: normalise every provider failure into typed variants carrying a short code and a safe message, classified retryable (timeout, connection, 429, 5xx, malformed stream) or fatal (401, 403, 404, 422, configuration). Raw bodies, headers and keys are never included.": [
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458131865
+      },
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458266600
+      }
+    ],
+    "2.2 Implement `adapters/provider_fake.py`: a scripted `ChatModel` replaying fixed sequences — normal stream, truncated stream, single tool call, multiple tool rounds, retryable failure, non-retryable failure, usage report. Deterministic, no network.": [
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458266811
+      },
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458562834
+      }
+    ],
+    "2.3 Implement `adapters/http_model.py`: one async OpenAI-compatible adapter over httpx serving Groq, OpenRouter, NVIDIA and the local server from `LOCAL_BASE_URL`. Parse the SSE stream into `ModelEvent`s including tool-call deltas and usage; enforce timeouts; support cancellation; require an explicit completion signal.": [
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458267177
+      },
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458563687
+      }
+    ],
+    "2.5 Implement `domain/providers/selection.py`: resolve the ordered chain for a task from settings, try entries in order, fail over on retryable failures, fail fast on fatal ones, and return a single typed error when the chain is exhausted. Pure decision logic; the chain and the failure outcomes are inputs.": [
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458268106
+      },
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458564341
+      }
+    ],
+    "2.6 Implement `domain/providers/layer.py`: the Provider Layer facade combining selection and the adapters, emitting one model-call record per attempt with provider, model, task, latency, token usage when reported and fallback status. The trace emitter is injected, not imported.": [
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458584872
+      },
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458773161
+      }
+    ],
+    "2.7 Write `tests/contract/test_chat_model.py`: one contract suite both `http_model` (against a local stub server, no network) and `provider_fake` must pass, covering streaming, tool-call events, usage, truncation, cancellation, timeout and each error classification.": [
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796458773469
+      },
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796459090342
+      }
+    ],
+    "2.8 **CP1 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp1-providers.md`. Commit `checkpoint(m01): add provider layer and fallback` and push.": [
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796459091058
+      },
+      {
+        "executionId": "c5dc080a-5ad0-4c9b-8e69-a2fa4202a42a",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796461586146
+      }
     ]
   }
 }

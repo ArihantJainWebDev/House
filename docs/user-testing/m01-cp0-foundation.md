@@ -265,3 +265,13 @@ Owner's words: "Everything is acceptes ... I am comepltetly satuisfued with the 
 
 Noted limits of this acceptance, from the Owner and the record: CP0 has no user-facing AI behaviour to judge, so this accepts the foundation and the security controls only. T9 was skipped, so the editor hooks are unconfirmed when triggered by a save. The GitHub Actions workflow and Python 3.12 / 3.13 have not run yet and are checked by the first push.
 
+
+## Addendum (2026-12-05, written by the agent after your verdict)
+
+Your answers and verdict above are unchanged. This note records what happened afterwards.
+
+CP0 was committed and pushed as `0b7c922`. The GitHub Actions workflow `verify` (run `47497360718`) **failed on both Python 3.12 and 3.13**: the install worked, and the `Verify` step exited 1 after about 5 seconds. The log could not be read, so the cause is not seen directly. It was reproduced here that one CP0 test (`tests/architecture/test_layers.py`) looked for the `lint-imports` program beside `python.exe`, which is true only inside a virtualenv. That is probably what failed on GitHub, but it is inferred, not confirmed.
+
+What this does not change: your T1 to T8 results were real local results and still stand. What it does change: the workflow line under "Things that should NOT work yet" ("has not run on GitHub") is no longer true. It has run, and it failed.
+
+A fix is in the uncommitted CP1 working tree and is **not verified on GitHub**. The next push, which only happens after you approve it, is the real check. See `m01-cp1-providers.md` and `docs/evidence/m01-cp0-foundation.md` (addendum).

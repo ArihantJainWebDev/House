@@ -73,3 +73,47 @@ None seen. The 2 property tests passed in every run of this session (`tests/prop
 ## Verdict
 **Demonstrates (`local`):** the offline gate `mellow-verify` runs end to end and returns 0 normally and 1 under `--strict` while the evaluation stage is missing; 106 tests pass; the five layer rules hold and the rule that forbids `domain` importing `interfaces` fails the check when deliberately violated and recovers when the violation is removed; the tracked-file secret scan passes; the pre-write guard blocks the four forbidden write kinds and allows the three legitimate ones; `.env` is ignored by git and absent from `git status`; the settings loader requires a timezone, hides secrets in `repr`, and loads a fake `.env`; the two hook commands run from the repo root with the project's interpreter.
 **Does not demonstrate:** any Mellow capability. No provider was called, no trace emitted, no memory stored, no evaluation scored. It does not show that CI works on GitHub, that Python 3.12 or 3.13 work, that editor hooks fire, or that the Owner's real `.env` loads. It is not an acceptance claim: the Owner's test (`docs/user-testing/m01-cp0-foundation.md`) has not been run, and nothing is committed.
+
+## Post-acceptance addendum: GitHub CI result (2026-12-05)
+
+Added after the Owner accepted CP0 and the checkpoint was committed and pushed. Nothing above this heading was changed.
+
+**Result.** The commit `0b7c922` (`checkpoint(m01): establish project foundation`) was pushed. The GitHub Actions workflow `verify` ran as run `47497360718` and its conclusion was **failure on both Python 3.12 and Python 3.13**. In each job the install step succeeded; the `Verify` step (`mellow-verify`) exited with code 1 after about 5 seconds. The job log could not be retrieved (the GitHub API needs authentication), so the failing assertion was not seen.
+
+**What this changes.** The CP0 verdict above about local verification stands: those runs were real and are as recorded. CI verification did **not** hold. The "Skipped or deferred checks" row for the workflow ("Never run on GitHub") is now answered: it ran, and it failed.
+
+**Hypotheses and what was established (kind: local, Python 3.14.7, Windows):**
+
+| Hypothesis | Status | Evidence |
+| --- | --- | --- |
+| 1. `tests/architecture/test_layers.py` computed `LINT_IMPORTS = Path(sys.executable).parent / "lint-imports.exe"`. That path exists only inside a virtualenv, where `python.exe` and the console scripts share `Scripts\`. On a system Python (what `actions/setup-python` provides) `python.exe` sits at the install root and the scripts are in a `Scripts\` subfolder | **Defect CONFIRMED by reproduction. That it is what failed on GitHub is INFERRED** | Ran the old test suite with the base interpreter (`C:\Users\agraw\AppData\Local\Programs\Python\Python314\python.exe`, no virtualenv; that folder has `python.exe` and a `Scripts` folder and no `lint-imports.exe`), with the project's packages supplied by `PYTHONPATH` for that process only. Result: `4 failed, 860 passed, 2 skipped in 11.32s`. All 4 failures were in `tests/architecture/test_layers.py` (`FileNotFoundError: [WinError 2]` for the three contract tests; `lint-imports not found next to the interpreter` for the existence test). The timing is consistent with the report (the test stage of `mellow-verify` runs for several seconds), but the log was not read |
+| 2. Console encoding (cp1252 stdout on the runner) | **Not supported locally** | With `PYTHONIOENCODING=cp1252` and `PYTHONUTF8=0` and output redirected to a file (confirmed: `sys.stdout.encoding` was `cp1252` and printing a non-cp1252 character raised an error), the old suite gave `864 passed, 2 skipped` and `mellow-verify` exited 0. No non-ASCII output is produced by the tests or the gate |
+| 3. Other layout or version assumptions | **Audited, none found that would fail** | Read `tests/architecture/test_layers.py`, `tests/unit/test_harness.py`, `tests/unit/test_verify.py`, `tests/unit/test_no_secrets_tracked.py`, `src/mellow/verify.py` and `.github/workflows/verify.yml`. `mellow.verify` already runs import-linter through `sys.executable -c`. No test reads `.env`, depends on the working directory beyond the repo root, or on `os.environ` apart from `HYPOTHESIS_PROFILE`. The secret scan needs a `.git` directory, which a GitHub checkout has. No t-strings, `annotationlib`, unparenthesised `except A, B:` or other 3.13/3.14-only construct was found in `src`, `tests` or `scripts` (a syntax parse at the 3.12 grammar level, a text search, and a check that every file without `from __future__ import annotations` has no annotation that names something defined later). That is **not** a run on 3.12 or 3.13 |
+
+**Fix (in the CP1 working tree, uncommitted).** `tests/architecture/test_layers.py` now builds `[sys.executable, "-c", "from importlinter.cli import lint_imports_command; lint_imports_command()", "--config", "pyproject.toml"]`, the same program `mellow.verify` uses, so no script path is computed. The existence test was replaced by a check that the interpreter can import `importlinter.cli`. Two regression tests were added; they fail on the old logic (`2 failed, 4 passed` when the old command builder is substituted) and pass on the new one. With the fix, the whole suite under the system-Python layout gave `866 passed, 2 skipped`. Details and commands: `docs/evidence/m01-cp1-providers.md`. Decision: `docs/decisions/0004-ci-defect-in-accepted-checkpoint.md`.
+
+**Status of CI.** **Not verified as fixed.** The fix has not run on GitHub, Python 3.12 and 3.13 have not run anywhere in this project, and the real failure log was never read. The definitive check is the next CI run, after the Owner approves a push (Decision 0003).
+
+
+## Addendum 2: CI log received from the Owner (diagnosis confirmed)
+
+- **Date:** 2026-12-05
+- **Source:** the Owner pasted the failing job's log tail from GitHub Actions run 47497360718 (the Python 3.12 job, runner interpreter `C:\hostedtoolcache\windows\Python\3.12.10\x64`). The Python 3.13 job's log has not been seen.
+- **Kind:** live (real GitHub-hosted runner).
+
+| Observation in the log | Meaning |
+| --- | --- |
+| `Failed: lint-imports not found next to the interpreter: C:\hostedtoolcache\windows\Python\3.12.10\x64\lint-imports.exe` | The old `LINT_IMPORTS` path assumed the console script sits beside `python.exe`. That only holds inside a virtualenv. |
+| `FileNotFoundError: [WinError 2]` in the other three architecture tests | Same cause: the subprocess was started from a path that does not exist. |
+| `4 failed, 102 passed in 1.60s` | Exactly the four tests in `tests/architecture/test_layers.py`. 102 + 4 = 106, the CP0 test count. |
+| `architecture: PASS` in the summary | `mellow.verify` already launched import-linter through `sys.executable -c ...`, which works without a virtualenv. The architecture stage itself is not affected. |
+| `tests: FAIL (exit code 1)`, evaluation `NOT RUN` | `mellow.verify` behaved as designed: it stopped at the first failing stage. |
+
+### What is now confirmed versus still open
+
+- **Confirmed (live):** the cause of the CP0 CI failure on Python 3.12 is the interpreter-adjacent `lint-imports.exe` path. This matches the local reproduction recorded in Addendum 1 (`4 failed, 860 passed` on a plain interpreter).
+- **Confirmed (live):** apart from those four tests, the CP0 suite passed on Python 3.12.10 (102 tests). This is the first evidence that CP0 code runs on 3.12.
+- **Still open:** that the fix in the CP1 working tree makes the CI run green. It has not been pushed. The Python 3.13 job is expected to fail the same way but its log was not seen.
+- **Hypotheses ruled out:** console encoding (tested locally with `PYTHONIOENCODING=cp1252`, no effect) and any Python-version construct (the 3.12 job ran the rest of the suite).
+
+The CP0 verdict about local verification stands. CI verification did not hold on the first run and is repaired by the fix awaiting the Owner's CP1 test.

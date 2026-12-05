@@ -7,6 +7,8 @@ detect violations rather than passing vacuously.
 """
 from __future__ import annotations
 
+import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -15,7 +17,22 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-LINT_IMPORTS = Path(sys.executable).parent / ("lint-imports.exe" if sys.platform == "win32" else "lint-imports")
+
+# import-linter runs through the interpreter that runs the tests, with the same
+# one-line program ``mellow.verify`` uses. The interpreter location is the only
+# input: no ``lint-imports`` script path is computed. A console script sits
+# beside ``python.exe`` only inside a virtualenv; on a system Python (what
+# ``actions/setup-python`` provides) it sits in a ``Scripts`` subfolder, so a
+# path built from ``sys.executable`` points at nothing there.
+LINT_IMPORTS_CODE = "from importlinter.cli import lint_imports_command; lint_imports_command()"
+
+
+def lint_imports_command(executable: str | os.PathLike[str] | None = None) -> list[str]:
+    """Argument list that runs import-linter with ``executable`` (default: this interpreter)."""
+    python = os.fspath(executable) if executable is not None else sys.executable
+    return [python, "-c", LINT_IMPORTS_CODE, "--config", "pyproject.toml"]
+
+
 RULE_NAMES = [
     "Rule 1: interfaces > application > domain > ports > shared",
     "Rule 2: domain does not import adapters",
@@ -25,14 +42,20 @@ RULE_NAMES = [
 ]
 
 
-def _run(cwd: Path, *, pythonpath: Path | None = None) -> subprocess.CompletedProcess[str]:
+def _run(
+    cwd: Path,
+    *,
+    pythonpath: str | os.PathLike[str] | None = None,
+    executable: str | os.PathLike[str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     env = None
     if pythonpath is not None:
-        import os
-
-        env = {**os.environ, "PYTHONPATH": str(pythonpath)}
+        # Prepend: keep any PYTHONPATH the caller already set.
+        existing = os.environ.get("PYTHONPATH")
+        joined = os.fspath(pythonpath) + (os.pathsep + existing if existing else "")
+        env = {**os.environ, "PYTHONPATH": joined}
     return subprocess.run(
-        [str(LINT_IMPORTS), "--config", "pyproject.toml"],
+        lint_imports_command(executable),
         cwd=cwd,
         env=env,
         capture_output=True,
@@ -122,6 +145,38 @@ def test_contracts_pass_on_a_clean_throwaway_package(tmp_path: Path) -> None:
         assert _status(result.stdout, rule) == "KEPT", rule
 
 
-def test_lint_imports_executable_exists() -> None:
-    if not LINT_IMPORTS.exists():
-        pytest.fail(f"lint-imports not found next to the interpreter: {LINT_IMPORTS}")
+def test_import_linter_is_importable_by_this_interpreter() -> None:
+    # Layout-independent replacement for the old "script exists beside python.exe" check.
+    if importlib.util.find_spec("importlinter.cli") is None:
+        pytest.fail("import-linter is not installed for the interpreter running the tests")
+
+
+def _old_script_beside(executable: Path) -> Path:
+    """The OLD resolution rule (kept only to document the defect): a script beside the interpreter."""
+    return executable.parent / ("lint-imports.exe" if sys.platform == "win32" else "lint-imports")
+
+
+def test_command_uses_the_interpreter_and_no_script_path(tmp_path: Path) -> None:
+    # Regression for the CP0 CI failure (GitHub run 47497360718). Layout of a system
+    # Python: the interpreter exists, no ``lint-imports`` script sits beside it.
+    interpreter = tmp_path / ("python.exe" if sys.platform == "win32" else "python")
+    interpreter.write_text("", encoding="utf-8")
+    assert not _old_script_beside(interpreter).exists()  # the old rule resolves to nothing here
+    command = lint_imports_command(interpreter)
+    assert command[0] == str(interpreter)
+    assert command[1] == "-c"
+    assert "importlinter" in command[2]
+    assert not any(Path(part).name.startswith("lint-imports") for part in command)
+
+
+def test_contracts_run_through_an_interpreter_with_no_script_beside_it() -> None:
+    # End to end, in the CI layout. Under a virtualenv the BASE interpreter is the
+    # same kind of ``python.exe`` that has no ``lint-imports`` script beside it; the
+    # test process's own import path is handed over so import-linter can be found.
+    # Where there is no virtualenv (CI) this is simply the running interpreter.
+    base = Path(getattr(sys, "_base_executable", sys.executable))
+    assert not _old_script_beside(base).exists() or base == Path(sys.executable)
+    result = _run(ROOT, executable=base, pythonpath=os.pathsep.join(p for p in sys.path if p))
+    assert result.returncode == 0, result.stdout + result.stderr
+    for rule in RULE_NAMES:
+        assert _status(result.stdout, rule) == "KEPT", rule

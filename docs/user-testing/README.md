@@ -93,4 +93,5 @@ A single line is enough. A bare "all pass" is accepted only when the guide has n
 
 | Guide | Status | Verdict |
 | --- | --- | --- |
-| [m01-cp0-foundation](m01-cp0-foundation.md) | User-verified, committed | Accept |
+| [m01-cp0-foundation](m01-cp0-foundation.md) | User-verified, committed (GitHub CI failed on its first run; see the addendum in the guide) | Accept |
+| [m01-cp1-providers](m01-cp1-providers.md) | User-verified, committed | Accept (T7 not run) |
