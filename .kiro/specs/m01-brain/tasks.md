@@ -154,35 +154,35 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
 
 ### 4. Capability registry and health (CP3)
 
-- [ ] 4.1 Define `ports/tool.py` and `ports/health.py`: the `Tool` protocol with name, description, permission category, JSON argument schema, health check and invoke; `ToolContext`, `ToolResult`, `PermissionCategory`; the `HealthCheck` protocol and `HealthStatus` with available, unavailable and unknown variants each carrying a safe reason.
+- [x] 4.1 Define `ports/tool.py` and `ports/health.py`: the `Tool` protocol with name, description, permission category, JSON argument schema, health check and invoke; `ToolContext`, `ToolResult`, `PermissionCategory`; the `HealthCheck` protocol and `HealthStatus` with available, unavailable and unknown variants each carrying a safe reason.
   - _Depends on: 1.3_
   - _Requirements: 7.1, 7.2, 8.2, 8.7, 9.1_
 
-- [ ] 4.2 Implement `domain/tooling/registry.py`: register tools and features, expose tool specifications, validate invocation arguments against each schema, and dispatch. Rejects an unknown tool and invalid arguments with typed results rather than exceptions.
+- [x] 4.2 Implement `domain/tooling/registry.py`: register tools and features, expose tool specifications, validate invocation arguments against each schema, and dispatch. Rejects an unknown tool and invalid arguments with typed results rather than exceptions.
   - _Depends on: 4.1_
   - _Requirements: 7.1, 8.2, 8.7_
 
-- [ ] 4.3 Implement the two m01 tools: `features/capability_status/` exposing a functional tool that reports Mellow's own capabilities and health, and `features/screen_stub/` exposing a registered screen tool whose health check always reports unavailable with a reason and which captures nothing. Each registers through a single `register(registry)`.
+- [x] 4.3 Implement the two m01 tools: `features/capability_status/` exposing a functional tool that reports Mellow's own capabilities and health, and `features/screen_stub/` exposing a registered screen tool whose health check always reports unavailable with a reason and which captures nothing. Each registers through a single `register(registry)`.
   - _Depends on: 4.2_
   - _Requirements: 7.4, 8.5, 8.6_
 
-- [ ] 4.4 Implement `domain/self_model/manifest.py`: generate the Capability Manifest from the registry and health results, listing every registered capability with id, description, permission category and availability, retaining unavailable capabilities with their reason. No hand-written capability list exists anywhere in the project.
+- [x] 4.4 Implement `domain/self_model/manifest.py`: generate the Capability Manifest from the registry and health results, listing every registered capability with id, description, permission category and availability, retaining unavailable capabilities with their reason. No hand-written capability list exists anywhere in the project.
   - _Depends on: 4.2, 4.1_
   - _Requirements: 7.1, 7.2, 7.4, 7.5_
 
-- [ ] 4.5 Implement `domain/health/monitor.py`: run bounded health checks for every configured provider and registered tool concurrently, isolate timeouts and unexpected errors into unknown or unavailable results, detect availability transitions and emit a health-changed trace event per transition. No check failure propagates out.
+- [x] 4.5 Implement `domain/health/monitor.py`: run bounded health checks for every configured provider and registered tool concurrently, isolate timeouts and unexpected errors into unknown or unavailable results, detect availability transitions and emit a health-changed trace event per transition. No check failure propagates out.
   - _Depends on: 4.1, 3.4_
   - _Requirements: 9.1, 9.2, 9.3, 9.5_
 
-- [ ] 4.6 Implement `application/queries.py`: the manifest query and the health-report query used by the Interface API and the capability-status tool.
+- [x] 4.6 Implement `application/queries.py`: the manifest query and the health-report query used by the Interface API and the capability-status tool.
   - _Depends on: 4.4, 4.5_
   - _Requirements: 7.3, 9.4_
 
-- [ ] 4.7 Write `tests/unit/test_registry_and_manifest.py` and `tests/unit/test_health_monitor.py`: registration, schema rejection, manifest contents across health states, the screen stub reporting unavailable without capturing, transition events, and a hanging or raising check leaving the service running.
+- [x] 4.7 Write `tests/unit/test_registry_and_manifest.py` and `tests/unit/test_health_monitor.py`: registration, schema rejection, manifest contents across health states, the screen stub reporting unavailable without capturing, transition events, and a hanging or raising check leaving the service running.
   - _Depends on: 4.6, 4.3_
   - _Requirements: 2.3, 7.1, 7.2, 7.4, 8.5, 8.6, 9.1, 9.3, 9.5_
 
-- [ ] 4.8 **CP3 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp3-capabilities.md`. Commit `checkpoint(m01): add capability manifest and health checks` and push.
+- [x] 4.8 **CP3 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp3-capabilities.md`. Commit `checkpoint(m01): add capability manifest and health checks` and push.
   - _Depends on: 4.7_
   - _Requirements: 1.1, 1.2, 3.2_
 

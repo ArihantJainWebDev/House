@@ -286,6 +286,102 @@
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1796467490734
       }
+    ],
+    "4.1 Define `ports/tool.py` and `ports/health.py`: the `Tool` protocol with name, description, permission category, JSON argument schema, health check and invoke; `ToolContext`, `ToolResult`, `PermissionCategory`; the `HealthCheck` protocol and `HealthStatus` with available, unavailable and unknown variants each carrying a safe reason.": [
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796469225470
+      },
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796469385492
+      }
+    ],
+    "4.2 Implement `domain/tooling/registry.py`: register tools and features, expose tool specifications, validate invocation arguments against each schema, and dispatch. Rejects an unknown tool and invalid arguments with typed results rather than exceptions.": [
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796469431705
+      },
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796469714075
+      }
+    ],
+    "4.3 Implement the two m01 tools: `features/capability_status/` exposing a functional tool that reports Mellow's own capabilities and health, and `features/screen_stub/` exposing a registered screen tool whose health check always reports unavailable with a reason and which captures nothing. Each registers through a single `register(registry)`.": [
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796469721186
+      },
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796469899321
+      }
+    ],
+    "4.4 Implement `domain/self_model/manifest.py`: generate the Capability Manifest from the registry and health results, listing every registered capability with id, description, permission category and availability, retaining unavailable capabilities with their reason. No hand-written capability list exists anywhere in the project.": [
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796469912784
+      },
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796470177514
+      }
+    ],
+    "4.5 Implement `domain/health/monitor.py`: run bounded health checks for every configured provider and registered tool concurrently, isolate timeouts and unexpected errors into unknown or unavailable results, detect availability transitions and emit a health-changed trace event per transition. No check failure propagates out.": [
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796469926300
+      },
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796470186231
+      }
+    ],
+    "4.6 Implement `application/queries.py`: the manifest query and the health-report query used by the Interface API and the capability-status tool.": [
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796470194716
+      },
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796470372894
+      }
+    ],
+    "4.7 Write `tests/unit/test_registry_and_manifest.py` and `tests/unit/test_health_monitor.py`: registration, schema rejection, manifest contents across health states, the screen stub reporting unavailable without capturing, transition events, and a hanging or raising check leaving the service running.": [
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796470380825
+      },
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796470568378
+      }
+    ],
+    "4.8 **CP3 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp3-capabilities.md`. Commit `checkpoint(m01): add capability manifest and health checks` and push.": [
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796470577190
+      },
+      {
+        "executionId": "aba98ddf-dd72-4612-8e57-959ee59b3472",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796470871708
+      }
     ]
   }
 }

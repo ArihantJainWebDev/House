@@ -255,3 +255,45 @@ Append new entries below, newest last.
 - CP2 exists only in the working tree until the Owner reviews it and the commit is made. The working tree also carries an uncommitted, documentation-only change from before CP2: "Addendum 3: CI green on Python 3.12 and 3.13" appended to `docs/evidence/m01-cp1-providers.md`. It will be committed with CP2.
 - Observed, not changed: the CP1 row of the Records table in `docs/evidence/README.md` still says the 3.12 fix is "pending a push and a green CI run", although Addendum 3 of that record reports the green run.
 **Commit:** none yet: pending Owner verdict. HEAD is `18b414a` on `milestone/m01-brain`. Pushed: no.
+
+## 2026-12-05 — CP3 (m01 task 4.8) — Capability manifest and health
+
+**Session goal:** Run the CP3 checkpoint gate for the registry, generated capability manifest, status and screen-stub tools, health monitor, and queries, then leave the result uncommitted for Owner review.
+
+**Tasks attempted:** 4.8, with tasks 4.1–4.7 already present and uncommitted. No task text or `tasks.meta.json` content was intentionally edited; the task tool's existing status changes remain in the working tree.
+
+**What was built:** The CP3 source and tests were already present: `ports/tool.py`, `ports/health.py`, `domain/tooling/registry.py`, `domain/self_model/manifest.py`, `domain/health/monitor.py`, `features/capability_status`, `features/screen_stub`, `application/queries.py`, and seven focused unit-test files. This session added `docs/user-testing/m01-cp3-capabilities.md`, `docs/evidence/m01-cp3-capabilities.md`, this journal entry, and CP3 index rows. CP3 has no UI or model call yet; capability status is exercised only by tests.
+
+**Tests run:**
+
+| Command | Result |
+| --- | --- |
+| `\.\.venv\Scripts\mellow-verify.exe` | **local:** exit 0; architecture PASS; `1304 passed, 2 skipped in 13.92s`; evaluation NOT AVAILABLE |
+| `\.\.venv\Scripts\mellow-verify.exe --strict` | **local:** exit 1; architecture and tests PASS; evaluation FAIL only because task 7.6 has not built the harness |
+| `\.\.venv\Scripts\python.exe -m pytest -q` | **local:** exit 0; `1304 passed, 2 skipped in 15.05s` |
+| `\.\.venv\Scripts\lint-imports.exe` | **local:** exit 0; `5 kept, 0 broken` after probe cleanup |
+| CP3 focused tests, run three times | **local/mock:** `70 passed` each time: 0.38s, 0.48s, 0.48s |
+| Domain adapter probe, then removal | **local:** expected Rule 2 and Rule 3 broken; clean rerun `5 kept, 0 broken` |
+| Ports-to-domain probe, then removal | **local:** expected Rule 1 broken; clean rerun `5 kept, 0 broken` |
+| Eight-pattern scan | **local:** 22 changed/untracked files, 8 patterns, 0 hits |
+| Guard fake-key, `.env`, normal source cases | **local:** exits 2, 2, and 0 respectively |
+
+**Evaluation:** Not run. `mellow-verify` reports the evaluation stage NOT AVAILABLE until m01 tasks 7.1–7.6. No acceptance claim is made.
+
+**Bugs found:** None. No test failed and no production source or test change was needed. No property test ran, so there is no seed or counterexample. The filesystem `.env` exists, but it was not read or printed; `git check-ignore` passed and `git status` reported zero `.env` lines.
+
+**Decisions:** No new Decision Record. Decision 0005 governs this short review guide because CP3 has no user-facing behavior. Decision 0003 keeps CP3 uncommitted until the Owner's verdict. Decision 0006 was applied: Python 3.14.7 was the only local interpreter, and 3.12/3.13 are an audit-only risk until CI. CP2's known trace limitation (ordinary text may enter bounded tool arguments and some hyphenated identifier fields) remains unchanged; CP2's two HTTP contract skips remain unchanged.
+
+**Assumptions still unverified:** Python 3.12 and 3.13 execution, the next GitHub CI run, the evaluation harness, live-provider behavior, and any reasoning-loop consumption of the manifest. None of these is claimed by CP3.
+
+**Known limitations:** The manifest and health monitor are not wired into a Core Service or reasoning loop. The screen capability is registered but unavailable and performs no capture. No UI exists. The evaluation harness is unavailable. Only Python 3.14.7 ran locally. CP3 changes remain uncommitted.
+
+**Commit:** none; pending Owner review. HEAD is `d80ed92` on `milestone/m01-brain`. Pushed: no.
+
+## 2026-12-06 ? CP3 user review ? Capability meaning accepted
+
+**Owner verdict:** Accept.
+
+The Owner clarified that Mellow must not repeat the old blind-chatbot behavior: ?I cannot see your screen; tell me what is there.? The Capability Manifest must distinguish a capability that does not exist, one that is registered but unavailable, and one that is available. The names `capability_status` and `screen_observation` were accepted.
+
+The Owner accepted the recommendation to retain maximum useful structured health data internally while showing only relevant details in normal chat. Future structured details include provider/model, availability, reason, last check, latency, fallback, trace store, tool registry, token usage and persistence state as those systems become available. Full diagnostics belong in the Trace Interface and Dashboard.
