@@ -1,4 +1,4 @@
-﻿"""Drive the import-linter contracts for the five architecture rules.
+﻿"""Drive the import-linter contracts for the six architecture rules.
 
 The contracts live in ``pyproject.toml`` under ``[tool.importlinter]``. The clean
 tree must satisfy them, and the same contracts, re-pointed at a throwaway
@@ -35,6 +35,7 @@ def lint_imports_command(executable: str | os.PathLike[str] | None = None) -> li
 
 RULE_NAMES = [
     "Rule 1: interfaces > application > domain > ports > shared",
+    "Rule 1a: interfaces do not import domain directly",
     "Rule 2: domain does not import adapters",
     "Rule 3: only bootstrap imports adapters",
     "Rule 4: features are independent of each other",
@@ -87,7 +88,7 @@ def _linter_config(package: str) -> str:
     return _contracts_section().replace('"mellow', f'"{package}')
 
 
-def test_all_five_layer_contracts_hold_on_the_real_tree() -> None:
+def test_all_six_architecture_contracts_hold_on_the_real_tree() -> None:
     result = _run(ROOT)
     assert result.returncode == 0, result.stdout + result.stderr
     for rule in RULE_NAMES:
@@ -105,6 +106,8 @@ def test_contracts_detect_violations_of_every_rule(tmp_path: Path) -> None:
             # Rule 1: upward imports (ports -> domain, domain -> interfaces).
             f"{pkg}/ports/up.py": f"import {pkg}.domain\n",
             f"{pkg}/domain/up.py": f"import {pkg}.interfaces\n",
+            # Rule 1a: interfaces skip application and import domain directly.
+            f"{pkg}/interfaces/up.py": f"import {pkg}.domain\n",
             # Rule 2: domain imports adapters.
             f"{pkg}/domain/concrete.py": f"import {pkg}.adapters\n",
             # Rule 3: application names an adapter.

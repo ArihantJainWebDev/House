@@ -188,31 +188,31 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
 
 ### 5. Reasoning loop and context (CP4)
 
-- [ ] 5.1 Implement `domain/time_context.py`: timezone-aware current local date and time from the `Clock` port using the configured Owner timezone, plus elapsed time since the previous request in this process. No geographic timezone is hard-coded, and no instruction to mention elapsed time is produced.
+- [x] 5.1 Implement `domain/time_context.py`: timezone-aware current local date and time from the `Clock` port using the configured Owner timezone, plus elapsed time since the previous request in this process. No geographic timezone is hard-coded, and no instruction to mention elapsed time is produced.
   - _Depends on: 1.3, 1.4_
   - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
 
-- [ ] 5.2 Implement `application/context_assembler.py`: build the model request from the configured persona, the Capability Manifest, the Time Context and the in-session turns, within the configured token budget, including higher-priority content first. Session state is in-process only; durable memory is m02.
+- [x] 5.2 Implement `application/context_assembler.py`: build the model request from the configured persona, the Capability Manifest, the Time Context and the in-session turns, within the configured token budget, including higher-priority content first. Session state is in-process only; durable memory is m02.
   - _Depends on: 4.4, 5.1, 2.1_
   - _Requirements: 5.1, 7.3, 8.2, 10.1, 10.3_
 
-- [ ] 5.3 Implement `application/reasoning_loop.py`: one path per request. Offer every available tool specification each turn, stream text deltas, handle native tool calls by validating arguments and dispatching through the registry, append results and continue up to the configured maximum tool rounds, then force a final text answer. Mark the response complete, incomplete or cancelled. No keyword or phrase routing exists in this module or anywhere else.
+- [x] 5.3 Implement `application/reasoning_loop.py`: one path per request. Offer every available tool specification each turn, stream text deltas, handle native tool calls by validating arguments and dispatching through the registry, append results and continue up to the configured maximum tool rounds, then force a final text answer. Mark the response complete, incomplete or cancelled. No keyword or phrase routing exists in this module or anywhere else.
   - _Depends on: 5.2, 4.2, 2.6_
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 8.1, 8.2, 8.3, 8.5_
 
-- [ ] 5.4 Add reasoning-loop trace emission: input received, context assembled, each model call, each tool invoked and its result with validated arguments, status and duration, reply deltas, and the final outcome. Each event is emitted before the next stage begins.
+- [x] 5.4 Add reasoning-loop trace emission: input received, context assembled, each model call, each tool invoked and its result with validated arguments, status and duration, reply deltas, and the final outcome. Each event is emitted before the next stage begins.
   - _Depends on: 5.3, 3.4_
   - _Requirements: 6.1, 6.6, 8.7_
 
-- [ ] 5.5 Write `tests/integration/test_reasoning_loop.py`: ordinary reply, single tool call, multiple tool rounds, round limit reached, unavailable tool reported as unavailable rather than nonexistent, provider fallback mid-request, cancellation, truncated stream, and invalid tool arguments.
+- [x] 5.5 Write `tests/integration/test_reasoning_loop.py`: ordinary reply, single tool call, multiple tool rounds, round limit reached, unavailable tool reported as unavailable rather than nonexistent, provider fallback mid-request, cancellation, truncated stream, and invalid tool arguments.
   - _Depends on: 5.4, 2.2, 4.3_
   - _Requirements: 5.1, 5.3, 5.4, 5.5, 8.1, 8.3, 8.5, 9.2_
 
-- [ ] 5.6 Write `tests/integration/test_routing_paraphrases.py`: with the scripted fake, several phrasings of the same intent reach the same tool decision, and a screen-related question reaches the screen tool rather than a reply denying the capability exists.
+- [x] 5.6 Write `tests/integration/test_routing_paraphrases.py`: with the scripted fake, several phrasings of the same intent reach the same tool decision, and a screen-related question reaches the screen tool rather than a reply denying the capability exists.
   - _Depends on: 5.5_
   - _Requirements: 8.3, 8.4, 8.5_
 
-- [ ] 5.7 **CP4 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp4-reasoning.md`. Commit `checkpoint(m01): implement single reasoning loop with tool calling` and push.
+- [x] 5.7 **CP4 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp4-reasoning.md`. Commit `checkpoint(m01): implement single reasoning loop with tool calling` and push.
   - _Depends on: 5.6_
   - _Requirements: 1.1, 1.2, 3.2_
 

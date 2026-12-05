@@ -382,6 +382,90 @@
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1796470871708
       }
+    ],
+    "5.1 Implement `domain/time_context.py`: timezone-aware current local date and time from the `Clock` port using the configured Owner timezone, plus elapsed time since the previous request in this process. No geographic timezone is hard-coded, and no instruction to mention elapsed time is produced.": [
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796471942647
+      },
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796472129780
+      }
+    ],
+    "5.2 Implement `application/context_assembler.py`: build the model request from the configured persona, the Capability Manifest, the Time Context and the in-session turns, within the configured token budget, including higher-priority content first. Session state is in-process only; durable memory is m02.": [
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796472138096
+      },
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796472414305
+      }
+    ],
+    "5.3 Implement `application/reasoning_loop.py`: one path per request. Offer every available tool specification each turn, stream text deltas, handle native tool calls by validating arguments and dispatching through the registry, append results and continue up to the configured maximum tool rounds, then force a final text answer. Mark the response complete, incomplete or cancelled. No keyword or phrase routing exists in this module or anywhere else.": [
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796472422642
+      },
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796472688108
+      }
+    ],
+    "5.4 Add reasoning-loop trace emission: input received, context assembled, each model call, each tool invoked and its result with validated arguments, status and duration, reply deltas, and the final outcome. Each event is emitted before the next stage begins.": [
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796472695912
+      },
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796473141519
+      }
+    ],
+    "5.5 Write `tests/integration/test_reasoning_loop.py`: ordinary reply, single tool call, multiple tool rounds, round limit reached, unavailable tool reported as unavailable rather than nonexistent, provider fallback mid-request, cancellation, truncated stream, and invalid tool arguments.": [
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796473149531
+      },
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796473479752
+      }
+    ],
+    "5.6 Write `tests/integration/test_routing_paraphrases.py`: with the scripted fake, several phrasings of the same intent reach the same tool decision, and a screen-related question reaches the screen tool rather than a reply denying the capability exists.": [
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796473488140
+      },
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796473672686
+      }
+    ],
+    "5.7 **CP4 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp4-reasoning.md`. Commit `checkpoint(m01): implement single reasoning loop with tool calling` and push.": [
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796473681016
+      },
+      {
+        "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796474239699
+      }
     ]
   }
 }

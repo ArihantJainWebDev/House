@@ -97,3 +97,4 @@ A single line is enough. A bare "all pass" is accepted only when the guide has n
 | [m01-cp1-providers](m01-cp1-providers.md) | User-verified, committed | Accept (T7 not run) |
 | [m01-cp2-trace](m01-cp2-trace.md) | User-verified, committed | Accept |
 | [m01-cp3-capabilities](m01-cp3-capabilities.md) | User-verified, committed | Accept |
+| [m01-cp4-reasoning](m01-cp4-reasoning.md) | User-verified, committed | Accept |

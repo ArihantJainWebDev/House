@@ -1,0 +1,338 @@
+"""The single native tool-calling reasoning path.
+
+Trace wiring is optional. When configured, one RequestTrace covers the full
+request and provider model-call records are attached through trace_scope.
+Conversation and provider payloads never enter trace events.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+from collections import deque
+from collections.abc import AsyncIterator, Callable, Iterable, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from mellow.application.context_assembler import ContextAssembler
+from mellow.domain.providers.layer import ProviderLayer
+from mellow.domain.self_model.manifest import CapabilityManifest
+from mellow.domain.time_context import TimeContext, TimeContextProvider
+from mellow.domain.tooling.registry import ToolRegistry
+from mellow.domain.trace.emitter import RequestTrace, TraceEmitter, trace_scope
+from mellow.domain.trace.events import EventKind
+from mellow.ports.chat_model import Completed as ModelCompleted
+from mellow.ports.chat_model import ErrorEvent, Message, TextDelta as ModelTextDelta, ToolCall, ToolCallEvent, ToolSpec as ModelToolSpec
+from mellow.ports.tool import ToolContext, ToolResult
+from mellow.shared.ids import new_request_id, new_trace_id
+from mellow.shared.types import Err, Ok
+
+
+@dataclass(frozen=True, slots=True)
+class TextDelta:
+    text: str
+    trace_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ToolStarted:
+    name: str
+    call_id: str
+    trace_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ToolFinished:
+    name: str
+    call_id: str
+    status: str
+    error_code: str | None = None
+    duration_ms: float = 0.0
+    trace_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Completed:
+    finish_reason: str
+    chars: int
+    chunks: int
+    trace_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Incomplete:
+    reason: str = "truncated"
+    chars: int = 0
+    chunks: int = 0
+    trace_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Failed:
+    code: str
+    retryable: bool = False
+    safe_message: str = "The request failed."
+    trace_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Cancelled:
+    reason: str = "cancelled"
+    trace_id: str | None = None
+
+
+ReasoningEvent = TextDelta | ToolStarted | ToolFinished | Completed | Incomplete | Failed | Cancelled
+
+
+@dataclass(slots=True)
+class ConversationState:
+    """In-process session turns. It has no persistence or store access."""
+
+    turns: deque[Message] = field(default_factory=deque)
+
+    def append(self, message: Message) -> None:
+        self.turns.append(message)
+
+    def snapshot(self) -> tuple[Message, ...]:
+        return tuple(self.turns)
+
+
+TimeSource = TimeContextProvider | Callable[[], TimeContext | Any]
+
+
+def _thaw(value: object) -> object:
+    if isinstance(value, dict) or hasattr(value, "items"):
+        return {key: _thaw(item) for key, item in value.items()}  # type: ignore[union-attr]
+    if isinstance(value, (tuple, list)):
+        return [_thaw(item) for item in value]
+    return value
+
+
+def _safe_tool_message(result: ToolResult) -> str:
+    payload: dict[str, object] = {"status": result.status.value, "error_code": result.error_code}
+    if result.data is not None:
+        payload["data"] = _thaw(result.data)
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+class ReasoningLoop:
+    def __init__(
+        self,
+        context_assembler: ContextAssembler,
+        provider: ProviderLayer,
+        registry: ToolRegistry,
+        time_context: TimeSource,
+        *,
+        max_tool_rounds: int = 5,
+        trace_emitter: TraceEmitter | None = None,
+    ) -> None:
+        if not isinstance(max_tool_rounds, int) or isinstance(max_tool_rounds, bool) or max_tool_rounds < 0:
+            raise ValueError("max_tool_rounds must be a non-negative integer")
+        self._assembler = context_assembler
+        self._provider = provider
+        self._registry = registry
+        self._time_context = time_context
+        self._max_tool_rounds = max_tool_rounds
+        self._trace_emitter = trace_emitter
+
+    def _capture_time(self) -> TimeContext | Any:
+        value = self._time_context.capture() if isinstance(self._time_context, TimeContextProvider) else self._time_context()
+        if isinstance(value, Ok):
+            return value.value
+        if isinstance(value, Err):
+            return value.error
+        return value
+
+    @staticmethod
+    def _available_tools(registry: ToolRegistry, manifest: CapabilityManifest, supplied: Iterable[Any] | None) -> tuple[ModelToolSpec, ...]:
+        source = tuple(supplied) if supplied is not None else tuple(
+            spec for spec in registry.specifications()
+            if (entry := manifest.get(spec.name)) is not None and entry.availability.value == "available"
+        )
+        return tuple(
+            spec if isinstance(spec, ModelToolSpec) else ModelToolSpec(spec.name, spec.description, _thaw(spec.parameters))
+            for spec in source
+        )
+
+    @staticmethod
+    def _emit(trace: RequestTrace | None, kind: EventKind, data: dict[str, object]) -> None:
+        if trace is not None:
+            # Trace failures are deliberately non-fatal to the request.
+            trace.emit(kind, data)  # type: ignore[arg-type]
+
+    @staticmethod
+    def _with_trace(event: ReasoningEvent, trace_id: str | None) -> ReasoningEvent:
+        return event if trace_id is None else replace(event, trace_id=trace_id)
+
+    async def handle(
+        self,
+        message: str | Message,
+        *,
+        manifest: CapabilityManifest,
+        recent_turns: Iterable[Message] = (),
+        available_tools: Iterable[Any] | None = None,
+        request_id: str | None = None,
+        trace_id: str | None = None,
+        state: ConversationState | None = None,
+    ) -> AsyncIterator[ReasoningEvent]:
+        trace = self._trace_emitter.begin() if self._trace_emitter is not None else None
+        effective_trace_id = str(trace.trace_id) if trace is not None else trace_id
+        operational_trace_id = effective_trace_id or str(new_trace_id())
+        current = message if isinstance(message, Message) else Message("user", message)
+        self._emit(trace, EventKind.INPUT_RECEIVED, {"chars": len(current.content), "channel": "chat"})
+        scope = trace_scope(trace) if trace is not None else None
+        if scope is None:
+            async for event in self._handle(current, manifest=manifest, recent_turns=recent_turns,
+                                            available_tools=available_tools, request_id=request_id,
+                                            trace_id=operational_trace_id, state=state, trace=None):
+                yield self._with_trace(event, effective_trace_id)
+            return
+        with scope:
+            async for event in self._handle(current, manifest=manifest, recent_turns=recent_turns,
+                                            available_tools=available_tools, request_id=request_id,
+                                            trace_id=operational_trace_id, state=state, trace=trace):
+                yield self._with_trace(event, effective_trace_id)
+
+    async def _handle(
+        self,
+        current: Message,
+        *,
+        manifest: CapabilityManifest,
+        recent_turns: Iterable[Message],
+        available_tools: Iterable[Any] | None,
+        request_id: str | None,
+        trace_id: str,
+        state: ConversationState | None,
+        trace: RequestTrace | None,
+    ) -> AsyncIterator[ReasoningEvent]:
+        if current.role != "user":
+            self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": "context_invalid_current"})
+            yield Failed("context_invalid_current", safe_message="The request is invalid.")
+            return
+        tools = self._available_tools(self._registry, manifest, available_tools)
+        turns = list(recent_turns)
+        try:
+            captured = self._capture_time()
+            if isinstance(captured, Exception):
+                code = getattr(captured, "code", "context_invalid_time")
+                self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": code})
+                yield Failed(code, safe_message="The request context is unavailable.")
+                return
+            context = self._assembler.assemble(manifest=manifest, time_context=captured, recent_turns=turns,
+                                               current_message=current, tools=tools)
+            if isinstance(context, Err):
+                self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": context.error.code})
+                yield Failed(context.error.code, safe_message="The request context is invalid.")
+                return
+            request = context.value.request
+            self._emit(trace, EventKind.CONTEXT_ASSEMBLED, {
+                "messages": len(request.messages), "tools_offered": [tool.name for tool in request.tools],
+                "approx_tokens": context.value.estimated_tokens, "budget_tokens": self._assembler.token_budget,
+                "manifest_included": context.value.manifest_included,
+            })
+        except (TypeError, ValueError):
+            self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": "context_invalid"})
+            yield Failed("context_invalid", safe_message="The request context is invalid.")
+            return
+
+        req_id = request_id or str(new_request_id())
+        total_text: list[str] = []
+        chunks = 0
+        rounds = 0
+
+        while True:
+            saw_completion = False
+            saw_error = False
+            pending_calls: list[ToolCall] = []
+            round_text: list[str] = []
+            finish_reason = "stop"
+            upstream = None
+            try:
+                upstream = self._provider.stream(request)
+                async for event in upstream:
+                    if isinstance(event, ModelTextDelta):
+                        chunks += 1
+                        round_text.append(event.text)
+                        total_text.append(event.text)
+                        self._emit(trace, EventKind.REPLY_DELTA, {"chars": len(event.text)})
+                        yield TextDelta(event.text)
+                    elif isinstance(event, ToolCallEvent):
+                        pending_calls.append(ToolCall(event.call_id, event.name, event.arguments))
+                    elif isinstance(event, ErrorEvent):
+                        saw_error = True
+                        self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": len("".join(total_text)), "chunks": chunks, "error_code": event.code})
+                        yield Failed(event.code, event.retryable, event.safe_message)
+                        return
+                    elif isinstance(event, ModelCompleted):
+                        saw_completion = True
+                        finish_reason = event.finish_reason
+                        break
+            except asyncio.CancelledError:
+                self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "cancelled", "chars": len("".join(total_text)), "chunks": chunks, "error_code": "cancelled"})
+                yield Cancelled()
+                raise
+
+            # Explicitly close the provider stream so its attempt recorder runs
+            # before the request emits its terminal outcome.
+            aclose = getattr(upstream, "aclose", None)
+            if aclose is not None:
+                await aclose()
+
+            if not saw_completion and not saw_error:
+                self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "truncated", "chars": len("".join(total_text)), "chunks": chunks, "error_code": None})
+                yield Incomplete(chars=len("".join(total_text)), chunks=chunks)
+                self._update_state(state, current, total_text)
+                return
+            if not pending_calls:
+                self._emit(trace, EventKind.REPLY_COMPLETED, {"finish_reason": finish_reason, "chars": len("".join(total_text)), "chunks": chunks})
+                yield Completed(finish_reason, len("".join(total_text)), chunks)
+                self._update_state(state, current, total_text)
+                return
+
+            turns.append(Message("assistant", "".join(round_text), tool_calls=tuple(pending_calls)))
+            rounds += 1
+            force_final = rounds >= self._max_tool_rounds
+            for call in pending_calls:
+                yield ToolStarted(call.name, call.call_id)
+                if force_final:
+                    result = ToolResult.error("tool_round_limit")
+                else:
+                    try:
+                        args = json.loads(call.arguments)
+                    except (TypeError, ValueError, json.JSONDecodeError):
+                        result = ToolResult.invalid_arguments()
+                    else:
+                        if not isinstance(args, dict):
+                            result = ToolResult.invalid_arguments()
+                        else:
+                            self._emit(trace, EventKind.TOOL_INVOKED, {"tool": call.name, "arguments": args, "call_id": call.call_id})
+                            result = await self._registry.invoke(call.name, args, ToolContext(req_id, trace_id))
+                self._emit(trace, EventKind.TOOL_RESULT, {
+                    "tool": call.name, "call_id": call.call_id, "status": result.status.value,
+                    "duration_ms": result.duration_ms, "error_code": result.error_code,
+                })
+                yield ToolFinished(call.name, call.call_id, result.status.value, result.error_code, result.duration_ms)
+                turns.append(Message("tool", _safe_tool_message(result), tool_call_id=call.call_id, name=call.name))
+
+            if force_final and rounds > self._max_tool_rounds:
+                self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": len("".join(total_text)), "chunks": chunks, "error_code": "tool_round_limit"})
+                yield Failed("tool_round_limit", safe_message="The tool round limit was reached.")
+                return
+            assembled = self._assembler.assemble(manifest=manifest, time_context=captured, recent_turns=turns,
+                                                 current_message=current, tools=() if force_final else tools)
+            if isinstance(assembled, Err):
+                self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": len("".join(total_text)), "chunks": chunks, "error_code": assembled.error.code})
+                yield Failed(assembled.error.code, safe_message="The request context is invalid.")
+                return
+            request = assembled.value.request
+            self._emit(trace, EventKind.CONTEXT_ASSEMBLED, {
+                "messages": len(request.messages), "tools_offered": [tool.name for tool in request.tools],
+                "approx_tokens": assembled.value.estimated_tokens, "budget_tokens": self._assembler.token_budget,
+                "manifest_included": assembled.value.manifest_included,
+            })
+
+    @staticmethod
+    def _update_state(state: ConversationState | None, current: Message, text: Sequence[str]) -> None:
+        if state is not None:
+            state.append(current)
+            if text:
+                state.append(Message("assistant", "".join(text)))

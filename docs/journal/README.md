@@ -297,3 +297,80 @@ Append new entries below, newest last.
 The Owner clarified that Mellow must not repeat the old blind-chatbot behavior: ?I cannot see your screen; tell me what is there.? The Capability Manifest must distinguish a capability that does not exist, one that is registered but unavailable, and one that is available. The names `capability_status` and `screen_observation` were accepted.
 
 The Owner accepted the recommendation to retain maximum useful structured health data internally while showing only relevant details in normal chat. Future structured details include provider/model, availability, reason, last check, latency, fallback, trace store, tool registry, token usage and persistence state as those systems become available. Full diagnostics belong in the Trace Interface and Dashboard.
+
+## 2026-12-05 — CP4 (m01 task 5.7) — Single reasoning loop and context
+
+**Session goal:** Run the CP4 checkpoint gate for time context, bounded context assembly, the single native tool-calling reasoning loop and trace wiring, then leave the result uncommitted for Owner review.
+
+**Tasks attempted:** 5.7, with tasks 5.1–5.6 already present and uncommitted. The task tool's existing status changes remain in the working tree; `tasks.md` and `tasks.meta.json` were not edited by this session.
+
+**What was built:** The CP4 source and tests were already present: `domain/time_context.py`, `application/context_assembler.py`, `application/reasoning_loop.py`, `tests/unit/test_time_context.py`, `tests/unit/test_context_assembler.py`, `tests/unit/test_reasoning_loop.py`, `tests/integration/test_reasoning_trace.py`, `tests/integration/test_reasoning_loop.py` and `tests/integration/test_routing_paraphrases.py`. This session added `docs/user-testing/m01-cp4-reasoning.md`, `docs/evidence/m01-cp4-reasoning.md`, this journal entry and CP4 index rows. CP4 has no UI or live model yet; routing tests use scripted fakes.
+
+**Tests run:**
+
+| Command | Result |
+| --- | --- |
+| `.\\.venv\\Scripts\\mellow-verify.exe` | **local/mock:** exit 0; architecture PASS; `1346 passed, 2 skipped in 16.80s`; evaluation NOT AVAILABLE |
+| `.\\.venv\\Scripts\\mellow-verify.exe --strict` | **local/mock:** exit 1; architecture and tests PASS; evaluation FAIL only because task 7.6 is unavailable |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q` | **local/mock:** exit 0; `1346 passed, 2 skipped in 17.68s` |
+| `.\\.venv\\Scripts\\lint-imports.exe` | **local:** exit 0; `5 kept, 0 broken` after probe cleanup |
+| CP4 focused tests, run 1 | **local/mock:** `42 passed in 0.83s` |
+| CP4 focused tests, run 2 | **local/mock:** `42 passed in 0.82s` |
+| CP4 focused tests, run 3 | **local/mock:** `42 passed in 0.69s` |
+| Full suite with `PYTHONIOENCODING=cp1252` | **local/mock:** `1346 passed, 2 skipped in 14.38s` |
+| `tests/unit/test_no_secrets_tracked.py` | **local:** `20 passed in 0.69s` |
+| Eight-pattern scan | **local:** 13 changed/untracked files, 8 patterns, 0 hits |
+| Guard fake key, `.env`, ordinary source | **local:** exits 2, 2 and 0 |
+
+**Architecture probes:** A temporary application probe importing `mellow.adapters.http_model` broke Rule 3 as expected (`4 kept, 1 broken`), was removed, and the clean rerun returned `5 kept, 0 broken`. The requested temporary interface probe importing `mellow.domain.tooling.registry` did **not** break Rule 1 under the current layers contract; lint stayed `5 kept, 0 broken`. It was removed and the clean rerun again reported `5 kept, 0 broken`. No production or test change was made to alter this contract during CP4; the mismatch is recorded in the evidence and guide.
+
+**Evaluation:** Not run. `mellow-verify` reports the evaluation stage NOT AVAILABLE until m01 tasks 7.1–7.6. No scenario score, baseline or acceptance claim exists.
+
+**Bugs found:** No failing product or test defect. One gate deviation was found: the specified interfaces-to-domain negative probe did not fail Rule 1 with the existing import-linter configuration. This is an architecture enforcement observation, not silently marked as a pass. No property test ran, so there is no seed or counterexample. The repository secret test passed, the changed-file scan had zero hits, and the trace tests confirmed fictional prompt/reply bodies are absent from trace representations; bounded tool arguments remain the CP2 limitation.
+
+**Decisions:** No new Decision Record. Decision 0005 governs this short review guide because CP4 has no user-facing behavior. Decision 0003 keeps CP4 uncommitted until the Owner's verdict. Decision 0006 was applied: only Python 3.14.7 ran locally; 3.12/3.13 are CI-only targets. Decisions 0007 and 0008 remain applicable to shape-only trace data and Trace Store placement.
+
+**Assumptions still unverified:** Python 3.12 and 3.13 execution, the next GitHub CI run (CP3 CI was not checked in this session), the evaluation harness, hosted-provider behavior, live model routing quality, and all future UI behavior. None is claimed by CP4.
+
+**Known limitations:** The screen capability is registered but unavailable and performs no capture. There is no UI, Core API, Trace terminal or real model yet. Evaluation is unavailable. Trace tool arguments may contain ordinary query text. Only Python 3.14.7 ran locally. CP4 changes remain uncommitted and pending Owner review.
+
+**Commit:** none; pending Owner verdict. HEAD is `246feee` on `milestone/m01-brain`. Pushed: no.
+
+## 2026-12-06 — CP4 gate remediation — Enforce the interfaces-to-domain boundary
+
+**Session goal:** Remediate the CP4 gate finding that the existing Rule 1 layers contract allowed a direct `interfaces -> domain` import, without changing product source or starting CP5.
+
+**Tasks attempted:** CP4 gate remediation only. CP5 and later tasks were not started. `tasks.md` and `tasks.meta.json` were not edited.
+
+**What was built:**
+
+- `pyproject.toml` — added the minimal forbidden import-linter contract `Rule 1a: interfaces do not import domain directly`, while preserving the valid layer tree.
+- `tests/architecture/test_layers.py` — expanded `RULE_NAMES` to six contracts and added a direct interfaces-to-domain import to the throwaway violating package. The focused architecture suite now has six tests passing.
+- `docs/evidence/m01-cp4-reasoning.md` — corrected the old gap, recorded the real failing probe and clean six-contract result.
+- This journal entry — records the architecture-only remediation and verification output.
+- No Mellow, Mellow-Gyrlick, hauntproof or `.env` files were modified. No temporary probe remains.
+
+**Tests run:**
+
+| Command | Result |
+| --- | --- |
+| `.\\.venv\\Scripts\\python.exe -m pytest tests\\architecture\\test_layers.py -q` | `6 passed in 2.68s` |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q` | `1346 passed, 2 skipped in 12.14s` |
+| `.\\.venv\\Scripts\\python.exe -c "from importlinter.cli import lint_imports_command; lint_imports_command()" --config pyproject.toml` | exit 0; `Analyzed 48 files, 101 dependencies`; `Contracts: 6 kept, 0 broken.` |
+| `.\\.venv\\Scripts\\mellow-verify.exe` | exit 0; architecture PASS with `6 kept, 0 broken`; tests PASS: `1346 passed, 2 skipped in 11.86s`; evaluation NOT AVAILABLE because m01 task 7.6 is not built |
+
+**Architecture regression probe:** The old direct interface probe had exited 0 with Rule 1 KEPT and `5 kept, 0 broken`. After the fix, a temporary `src/mellow/interfaces/_probe.py` containing `import mellow.domain.tooling.registry` exited 1, reported `Rule 1a: interfaces do not import domain directly BROKEN`, and reported `Contracts: 5 kept, 1 broken`. After deletion, the rerun exited 0 with all six contracts KEPT and `Contracts: 6 kept, 0 broken.`
+
+**Bugs found:** The CP4 gate finding was real: the layers contract did not reject skipped layers. The smallest safe fix was an explicit forbidden contract rather than a product-code change or a broader refactor. The regression fixture now proves the contract detects the violation.
+
+**Decisions:** No new Decision Record. The existing architecture rule in `.kiro/steering/architecture.md` is now enforced by the named Rule 1a contract. CP4 remains uncommitted pending Owner review, per Decision 0003. No Owner answers or verdict were filled in.
+
+**Known limitations:** Evaluation remains unavailable until m01 task 7.6. Only Python 3.14.7 was run locally; Python 3.12/3.13 remain CI targets. No CP5 or later task was started.
+
+**Commit:** none; CP4 remains uncommitted pending Owner review. Pushed: no.
+
+## 2026-12-06 ? CP4 user review ? Reasoning behavior accepted
+
+**Owner verdict:** Accept.
+
+The Owner accepted one reasoning path for every wording, including screen questions, and accepted the distinction between nonexistent, registered-but-unavailable and available capabilities. For the future Trace terminal, the Owner chose E: show all useful structured information while emphasizing errors, fallbacks, tool calls, latency and token usage.
