@@ -18,8 +18,25 @@ This plan implements Parent Requirements 1–10 through this child spec's Requir
 - **Offline means offline.** Every test in the default suite runs without network access, credentials or personal data. A test needing a key is a live check, marked and excluded from the default run.
 - **Secrets never surface.** No typed error, log line, trace event or test fixture contains an API key, token or raw provider body.
 - **Property tests** use the shared Hypothesis profile with at least 100 examples, and print the seed on failure. Each maps to exactly one design property.
-- **Checkpoint tasks are gates, not commits.** A checkpoint task is complete only when its full command list passes, the journal entry is written from real output, the evidence record is filled in, and the branch is pushed.
+- **Checkpoint tasks are gates, not commits.** A checkpoint task is complete only when its full command list passes, the journal entry is written from real output, the evidence record is filled in, the user test guide is written, and the branch is pushed. It is then **agent-verified**. It becomes **user-verified** only when the Owner records answers in the guide.
+- **"Run up to checkpoint N"** executes every unfinished task through checkpoint N in dependency order and stops. Checkpoint N+1 never starts without an instruction.
 - **Stop and report** if a task cannot be done as written. Do not improvise a different design.
+
+### User test guides
+
+Every checkpoint task also writes its guide, following `docs/user-testing/README.md`:
+
+| CP | Guide |
+| --- | --- |
+| CP0 | `docs/user-testing/m01-cp0-foundation.md` |
+| CP1 | `docs/user-testing/m01-cp1-providers.md` |
+| CP2 | `docs/user-testing/m01-cp2-trace.md` |
+| CP3 | `docs/user-testing/m01-cp3-capabilities.md` |
+| CP4 | `docs/user-testing/m01-cp4-reasoning.md` |
+| CP5 | `docs/user-testing/m01-cp5-terminals.md` |
+| CP6 | `docs/user-testing/m01-cp6-evaluation.md` |
+| CP7 | `docs/user-testing/m01-cp7-properties.md` |
+| CP8 | `docs/user-testing/m01-cp8-live-qualification.md` |
 
 ### Checkpoint map
 

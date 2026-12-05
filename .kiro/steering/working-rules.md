@@ -38,9 +38,22 @@ A checkpoint is a verified GitHub state, not merely a commit. It is valid only w
 6. A journal entry is written from the real output.
 7. A commit is created on the milestone branch.
 8. The branch is pushed.
-9. A checkpoint report is given to the Owner: what was built, what was tested, measurements, known limitations.
+9. A user test guide is written to `docs/user-testing/mNN-cpN-<slug>.md`, following `docs/user-testing/README.md`.
+10. A checkpoint report is given to the Owner: what was built, what was tested, measurements, known limitations, and the path to the guide.
 
 If a step fails, the checkpoint is not reported as reached. Fix and re-run.
+
+### Running a checkpoint
+
+The Owner drives the work with **"run up to checkpoint N"**. That means: execute every unfinished task through checkpoint N in dependency order, run the gate, produce the journal entry, evidence record and user test guide, commit, push, and stop. Never begin checkpoint N+1 without being told to.
+
+A checkpoint has three verification layers and three statuses:
+
+- **Logical:** tests, properties, architecture checks, evaluation.
+- **Agent:** the full gate run, diff and secret scan, evidence record.
+- **User:** the Owner runs the guide and records answers.
+
+Status is **agent-verified** after step 10 and **user-verified** only after the Owner's answers are recorded and the verdict is not Reject. Never write the Owner's answers or verdict. Report an agent-verified checkpoint as "ready for your test", never as done.
 
 ## Branches and commits
 
