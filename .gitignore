@@ -1,0 +1,58 @@
+# Secrets and local configuration — never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.token
+secrets/
+
+# Local data: Mellow's stores are personal and never committed
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backups/
+
+# Trace output and evaluation runs with provider metadata
+traces/
+evals/runs/
+evals/baselines.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.hypothesis/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Node (dashboard, from m05)
+node_modules/
+apps/dashboard/dist/
+
+# .NET (native shell, from m08)
+native/**/bin/
+native/**/obj/
+
+# Editor and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+
+# Scratch files: temporary verification artifacts, never committed
+*.scratch.*
+scratch/

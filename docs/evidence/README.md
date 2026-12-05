@@ -1,0 +1,61 @@
+# Verification evidence
+
+One file per checkpoint and one per milestone acceptance: `mNN-cpN-<slug>.md` and `mNN-acceptance.md`.
+
+An evidence record is the proof behind a claim. It contains real commands and real output. If a figure is not here, it may not appear in the README, a status report or a resume claim.
+
+## Rules
+
+- Record the exact command, not a paraphrase.
+- Paste real results. Never fill in an expected value.
+- Label every result **mock**, **local** or **live**.
+- State the machine and build for any measurement.
+- A single run is a sample, not a benchmark. Say which it is.
+- Record failures and skipped checks, not only passes.
+
+## Format
+
+```markdown
+# mNN CPn — <checkpoint name>
+
+- **Date:** YYYY-MM-DD
+- **Commit:** <sha> on <branch>
+- **Machine:** Windows laptop, 12 GB RAM, RTX 3050 6 GB (state if different)
+- **Requirements covered:** child A.B, A.C → parent X.Y
+
+## Commands and results
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `...` | mock | `N passed` |
+
+## Evaluation run
+
+Report-card output, pasted verbatim, or "not run" with the reason.
+
+## Measurements
+
+| Metric | Value | Runs | Notes |
+| --- | --- | --- | --- |
+
+## Property test failures
+
+Seed, shrunk counterexample, and where the regression test now lives. "None" if none.
+
+## Skipped or deferred checks
+
+What was not verified, and why.
+
+## Known limitations
+
+Carried into the checkpoint report to the Owner.
+
+## Verdict
+
+What this checkpoint demonstrates. What it does **not** demonstrate. Not an acceptance claim.
+```
+
+## Records
+
+| Checkpoint | Date | Commit | Verdict |
+| --- | --- | --- | --- |

@@ -1,0 +1,56 @@
+# Decision records
+
+One file per significant decision: `NNNN-short-slug.md`, numbered in order.
+
+A Decision Record is written **when the decision is made**, before the code that depends on it. It explains the choice to a future reader who does not share today's context.
+
+## When a record is required
+
+- A platform or child design decision, or a change to one.
+- Resolving an open decision (O1–O6) by measurement.
+- Choosing a model, provider, library or storage mechanism.
+- Adding a third-party dependency.
+- Any scope change: adding, deferring or rejecting a feature.
+- Reordering milestones.
+- Changing an evaluation baseline.
+- Any deviation from a steering rule.
+
+## Format
+
+```markdown
+# NNNN: <decision in one line>
+
+- **Date:** YYYY-MM-DD
+- **Status:** proposed | accepted | superseded by NNNN
+- **Scope:** platform | mNN-<spec>
+- **Requirements touched:** parent X.Y, child A.B
+
+## Context
+
+What situation forced a choice. What was unknown.
+
+## Options considered
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| A | | |
+| B | | |
+
+## Decision
+
+What was chosen, stated plainly.
+
+## Why
+
+The reason, including any measurement that decided it. Cite the real output or evidence file.
+
+## Consequences
+
+What this makes easy, what it makes hard, what it rules out, and what must change if it is revisited.
+```
+
+## Index
+
+| # | Decision | Date | Status |
+| --- | --- | --- | --- |
+| 0001 | Process foundation for Mellow | 2026-12-05 | accepted |

@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "tests-on-save",
+      "trigger": "PostFileSave",
+      "matcher": "src[\\\\/]mellow[\\\\/].*\\.py$",
+      "action": {
+        "type": "command",
+        "command": "python -m pytest tests/unit tests/property -x -q"
+      },
+      "description": "Runs the fast offline test subset whenever a source file under src/mellow is saved, so a semantic regression surfaces immediately. Enable once the test suite exists in m01 task 1.5.",
+      "timeout": 300,
+      "enabled": false
+    }
+  ]
+}
