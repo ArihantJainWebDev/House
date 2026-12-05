@@ -59,3 +59,5 @@ What this makes easy, what it makes hard, what it rules out, and what must chang
 | 0004 | A CI defect in an accepted checkpoint is fixed forward and recorded as an addendum | 2026-12-05 | accepted |
 | 0005 | Hands-on user tests only where there is something to observe | 2026-12-05 | accepted |
 | 0006 | The oldest supported Python runs only in CI; tests assert invariants, not version-specific exception types | 2026-12-05 | accepted |
+| 0007 | The trace records the shape of a request, not the conversation text | 2026-12-05 | accepted |
+| 0008 | The Trace Store port lives in `domain/trace`, not in `ports` | 2026-12-05 | accepted |

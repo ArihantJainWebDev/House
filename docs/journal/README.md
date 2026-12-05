@@ -203,3 +203,55 @@ Append new entries below, newest last.
 **Not verified:** any run on Python 3.12 (not installed here, and none was installed). The new suite cannot fail on 3.14 for the old assertion style. Only the next CI run on 3.12 and 3.13 proves the fix.
 **Decisions:** [0006](../decisions/0006-oldest-python-runs-only-in-ci.md).
 **Commit:** none. HEAD is `142f453`. Pushed: no.
+
+## 2026-12-05 — CP2 (m01 tasks 3.1–3.7) — Trace schema, redaction, SQLite store, live bus, replay
+
+**Session goal:** Close the CP2 gate for the trace layer and hand it to the Owner uncommitted, with a short review guide (Decision 0005).
+**Tasks attempted:** 3.1, 3.2, 3.3, 3.4, 3.5, 3.6 (built earlier by sub-agents, uncommitted) and 3.7 (the CP2 gate, this session). 3.7's text ends "Commit ... and push"; Decision 0003 overrides it and neither was done.
+**What was built:**
+- `src/mellow/domain/trace/events.py` (3.1): `TraceEvent`, nine `EventKind` values, a per-kind schema table (`EVENT_SCHEMAS`) with closed field types (int, number, bool, identifier, code, enum, identifier list, and one bounded JSON object for tool arguments), `make_event` returning a `Result`, `model_call_data`, JSON round trip with `TRACE_SCHEMA_VERSION = 1`, caps on size (8 KiB per event, 2 KiB for arguments) and depth (6).
+- `src/mellow/domain/trace/redaction.py` (3.2): `Redactor`, a pure guard that removes configured secrets (plain, URL-quoted, JSON-escaped), credential-shaped patterns, authorization headers and raw provider bodies, with bounds on depth and size.
+- `src/mellow/domain/trace/store.py` (3.3, Decision 0008): the `TraceStore` protocol, `TraceSummary`, typed errors and stable codes. It sits in `domain` because it is written in terms of `TraceEvent`.
+- `src/mellow/adapters/sqlite_trace_store.py` (3.3): `SqliteTraceStore` with WAL, foreign keys, `BEGIN IMMEDIATE` writes, versioned forward-only migrations, an online-backup copy before migrating an existing database, downgrade protection, and typed errors that carry no SQL, path or event data. Tables `traces`, `trace_events`, `builds`, `eval_runs`, `eval_group_results` (the last three have no API yet).
+- `src/mellow/domain/trace/bus.py` and `emitter.py` (3.4): `TraceBus` (bounded, drop-oldest, non-blocking, thread-safe publish), `TraceEmitter` and `RequestTrace` (number, redact, validate, persist, publish; fail closed on an invalid event; a store failure still publishes), `trace_scope` over a `ContextVar`, and `ContextTraceRecorder` that turns each provider-layer attempt into a `model.call` event.
+- `src/mellow/domain/trace/replay.py` (3.5): `replay_trace` with gap and terminal-event facts, `latest_trace_id`, `replay_equals`.
+- Tests: `tests/unit/test_trace_events.py`, `test_trace_redaction.py`, `test_sqlite_trace_store.py`, `test_trace_bus.py`, `test_trace_emitter.py`, `test_trace_replay.py`; `tests/property/test_trace_redaction_properties.py`; `tests/contract/test_trace_store.py`; `tests/integration/test_trace_pipeline.py` and `test_trace_flow.py` (3.6). `tests/unit/test_dataclass_cross_version.py` was changed (7 lines) to add the trace event to its frozen-type list.
+- Decision Records `0007` and `0008`, and their index rows.
+- This session (3.7): `docs/user-testing/m01-cp2-trace.md`, `docs/evidence/m01-cp2-trace.md`, this entry, CP2 rows in `docs/user-testing/README.md` and `docs/evidence/README.md`, and the date fix in 0007 and its index row.
+- Deliberately not built: the Trace terminal, the Core Service, any wiring from settings to the store, the reasoning loop, any purge or delete, an API for the `builds` and `eval_*` tables.
+**Tests run:**
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\mellow-verify.exe` | `local`: exit 0; architecture PASS (`Contracts: 5 kept, 0 broken.`), tests PASS (`1234 passed, 2 skipped in 11.19s`), evaluation NOT AVAILABLE |
+| `.\.venv\Scripts\mellow-verify.exe --strict` | `local`: exit 1; evaluation FAIL (unavailable counts as failure); tests `1234 passed, 2 skipped in 10.48s` |
+| `.\.venv\Scripts\python.exe -m pytest -q` | `mock`/`local`: `1234 passed, 2 skipped in 10.29s` (1093 unit, 4 property, 117 contract + 2 skipped, 14 integration, 6 architecture) |
+| `.\.venv\Scripts\lint-imports.exe` | `local`: exit 0, `5 kept, 0 broken.` |
+| The four trace test files (bus, emitter, pipeline, flow) three times in a row | `local`: `69 passed in 0.84s` each time |
+| Suite with `PYTHONIOENCODING=cp1252`, output to a file | `local`: `1234 passed, 2 skipped in 10.22s` |
+| Probe `import mellow.adapters.sqlite_trace_store` in `domain/trace`, lint, delete, lint | `local`: exit 1, `3 kept, 2 broken` (Rules 2 and 3); after deleting, `5 kept, 0 broken.` |
+| Probe `import mellow.domain.trace.events` in `ports`, lint, delete, lint | `local`: exit 1, `4 kept, 1 broken` (Rule 1); after deleting, `5 kept, 0 broken.` |
+| `tests/unit/test_no_secrets_tracked.py` | `local`: `20 passed in 0.24s` |
+| `scripts/guard.py`, three cases | `local`: fake key content exit 2; `.env` path exit 2; normal source write exit 0 |
+| Privacy check with a planted fake sentence, real emitter, redactor and store (throwaway script, not committed) | `local`: sentence with spaces refused in 94 of 94 attempts, nothing in the files; hyphenated words accepted by 14 of 40 identifier or code fields; the sentence accepted in all 3 forms inside `tool.invoked.arguments` and stored as written |
+**Evaluation:** not run. The harness is m01 tasks 7.1–7.6; the stage reports NOT AVAILABLE.
+**Bugs found:** real ones only.
+- **Decision 0007 carried the wrong date.** It said `2026-12-06`; the session date is 2026-12-05 (0008 was right). Found at the gate by comparing the two records. Fixed in 0007 and in its index row.
+- **Port location (found while building task 3.3).** The trace store interface is written in terms of `TraceEvent` (a domain type), and the layer rule does not allow `ports` to import `domain`, so the planned `ports/trace_store.py` could not be written without a duplicate event type. Resolved by Decision 0008: the interface lives in `domain/trace/store.py`. All five rules stay kept. Reported from the earlier task, not re-derived this session.
+- **A test that does not reach the path it is named for.** `test_publish_after_the_consumer_loop_has_closed_does_not_raise` passes, but after `asyncio.run` returns the consumer's waiter has already been cleared by the shutdown cancellation, so the closed-loop branch in `bus._wake` is not run. A hand script on 3.14.7 reached it and it behaved as designed. Not fixed (no failing behaviour, and this task changes no test file); listed for a later test task.
+- **Decision 0007's wording is stronger than the schema.** The privacy check showed that hyphenated words pass in 14 identifier or code fields and that `tool.invoked.arguments` takes any bounded JSON, including a sentence. 0007 was not edited beyond its date. Reported to the Owner as Q1 in the guide.
+- **Test corrections reported by the building agents.** The sub-agents that built tasks 3.1 to 3.6 reported correcting some of their own tests while building. Their reports were not part of this session's input, so none is itemised here, and none is invented. The final state of those tests is what the gate ran.
+- No property-test counterexample or seed was produced. No test failed in any gate run this session.
+**Decisions:** [0007](../decisions/0007-trace-records-shape-not-conversation-text.md): the trace records the shape of a request, not conversation text; no event kind has a free-text field. [0008](../decisions/0008-trace-store-port-location.md): the Trace Store interface lives in `domain/trace/store.py`. No Decision 0009: nothing from this gate called for a new process rule. Planning note: the wave graph in `tasks.md` groups 3.6 (wave 7) with tasks from later checkpoints (`4.6`, `5.2`, `8.x`), so the task tool did not list 3.6 as ready though its dependencies were met (reported by the orchestrator; not observed here). Tasks were started by their real dependencies. The wave graph is advisory and imprecise; `tasks.md` was not edited.
+**Assumptions still unverified:**
+- The new code runs on Python 3.12 and 3.13. Only a reading was done; the CI run is the check and has not happened. In particular: `Path.as_uri()` of a runner temp path in the read-only SQLite URI of `test_trace_flow.py`, the bundled SQLite version on the runners, `asyncio.wait_for` and task scheduling order on 3.12.
+- Redaction patterns cover the key shapes real providers use. Only the eight shapes in the repository scan and a few header shapes are covered.
+- `synchronous = NORMAL` in WAL mode is acceptable for a diagnostic trace (a design choice, not measured).
+- No result in this entry is `live`.
+**Known limitations:**
+- Conversation text can reach the trace through tool arguments (for example a search query), because requirement 8.7 asks for validated arguments; redaction removes secrets, not ordinary words. Hyphenated words also pass in identifier and code fields.
+- Nothing emits into the trace except tests; no Trace terminal, no reasoning loop, no wiring.
+- No delete or purge; append-only by API.
+- Only Python 3.14.7 was run locally. CI has not run on this code.
+- CP2 exists only in the working tree until the Owner reviews it and the commit is made. The working tree also carries an uncommitted, documentation-only change from before CP2: "Addendum 3: CI green on Python 3.12 and 3.13" appended to `docs/evidence/m01-cp1-providers.md`. It will be committed with CP2.
+- Observed, not changed: the CP1 row of the Records table in `docs/evidence/README.md` still says the 3.12 fix is "pending a push and a green CI run", although Addendum 3 of that record reports the green run.
+**Commit:** none yet: pending Owner verdict. HEAD is `18b414a` on `milestone/m01-brain`. Pushed: no.

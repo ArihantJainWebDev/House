@@ -202,3 +202,36 @@ None seen. The `tests/property` directory holds 3 tests (error safety, settings 
 ### Status of the claim
 
 The fix is verified locally on **Python 3.14.7 only**. Python 3.12 was not available and not run. It is proven only by the next CI run on **both 3.12 and 3.13**, which has not happened. Until that run is green, "works on Python 3.12" stays unproven. Nothing is committed or pushed.
+
+
+## Addendum 3: CI green on Python 3.12 and 3.13
+
+- **Date:** 2026-12-05
+- **Commit:** `18b414a` (`fix(m01): make dataclass immutability tests pass on Python 3.12`) on `milestone/m01-brain`, run id 47506645161
+- **Kind:** live (real GitHub-hosted `windows-latest` runner)
+
+| Job | Install (non-editable) | Verify | Job conclusion |
+| --- | --- | --- | --- |
+| `verify (3.12)` | success | success (about 8 s) | **success** |
+| `verify (3.13)` | success | success (about 8 s) | **success** |
+
+### What this confirms
+
+- The fix for the CP0 failure (architecture tests assuming `lint-imports.exe` beside `python.exe`) holds on both versions.
+- The fix for the Python 3.12 failure (two tests pinning an exception type for non-field assignment on frozen slotted dataclasses) holds on 3.12. Together with the earlier log, this supports the inferred cause: the tests, not the product code, were wrong.
+- The full offline suite (architecture, tests) runs on Python 3.12 and 3.13 from a non-editable install on a clean runner, with no credentials.
+
+### What it does not confirm
+
+- Which exact test count ran on each job: only job conclusions were read, not the log text.
+- The evaluation stage, which reports NOT AVAILABLE until the harness exists (m01 task 7.6).
+- Any real provider behaviour. No live provider has been called; the CP1 T7 check is still open and carries forward to m01 task group 9.
+- Python 3.14: CI does not run it; it is exercised locally only.
+
+### Sequence of CI results for the record
+
+| Run | Commit | Result |
+| --- | --- | --- |
+| 1 | `0b7c922` (CP0) | failure on 3.12 and 3.13 (lint-imports path) |
+| 2 | `142f453` (CP1 + CP0 fix) | 3.13 success, 3.12 failure (frozen slotted dataclass tests) |
+| 3 | `18b414a` (3.12 fix) | success on 3.12 and 3.13 |

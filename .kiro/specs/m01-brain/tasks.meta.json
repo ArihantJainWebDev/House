@@ -202,6 +202,90 @@
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1796463879082
       }
+    ],
+    "3.1 Implement `domain/trace/events.py`: the versioned `TraceEvent` with trace id, strictly increasing sequence, timezone-aware UTC timestamp, event kind and structured data; the event-kind constants for input, context, model call, tool invoked, tool result, reply delta, reply completed, reply incomplete and health changed; and per-kind data validation.": [
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796464668047
+      },
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796465010130
+      }
+    ],
+    "3.2 Implement `domain/trace/redaction.py`: strip configured secret values, credential-shaped patterns, raw provider bodies and authorization headers from event data before it leaves the emitter. Returns new data; never mutates the input.": [
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796465010358
+      },
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796465479836
+      }
+    ],
+    "3.3 Implement `adapters/sqlite_trace_store.py`: the append-only store with versioned migrations for traces, trace events, builds, evaluation runs and evaluation group results; `PRAGMA foreign_keys`, WAL, immediate transactions; primary key on trace id and sequence. Include a migration test asserting no row loss.": [
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796465010522
+      },
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796465480217
+      }
+    ],
+    "3.4 Implement `domain/trace/bus.py` and `domain/trace/emitter.py`: the emitter allocates sequence numbers, applies redaction, persists, then publishes; the bus manages subscriber lifecycle with bounded delivery and non-blocking publication, and a store write failure still delivers to live subscribers.": [
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796465513136
+      },
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796466022800
+      }
+    ],
+    "3.5 Implement trace replay in `domain/trace/replay.py`: read a stored trace by id in sequence order, returning a typed not-found result for an unknown id.": [
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796465513336
+      },
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796466023110
+      }
+    ],
+    "3.6 Write `tests/integration/test_trace_flow.py`: a synthetic request persists, streams to a subscriber, replays in order and contains no planted test secret; a subscriber disconnecting mid-stream does not affect the emitter.": [
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796466080447
+      },
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796466414606
+      }
+    ],
+    "3.7 **CP2 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp2-trace.md`. Commit `checkpoint(m01): add trace persistence, live bus and replay` and push.": [
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796466414898
+      },
+      {
+        "executionId": "c9d800e7-9f4c-448a-b984-f92383830a02",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796467490734
+      }
     ]
   }
 }

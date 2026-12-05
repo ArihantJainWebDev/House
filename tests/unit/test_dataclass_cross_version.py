@@ -24,16 +24,22 @@ To cover a new frozen slotted type, add one instance to ``INSTANCES``.
 from __future__ import annotations
 
 import dataclasses
+from datetime import UTC, datetime
 
 import pytest
 
 from mellow.domain.providers.errors import ProviderError, ProviderErrorCode
 from mellow.domain.providers.layer import CallOutcome, ModelCallRecord
 from mellow.domain.providers.selection import Exhausted, FailFast, TryNext
+from mellow.domain.trace.events import EventKind, make_event
 from mellow.ports.chat_model import ErrorEvent, ModelRef, ModelTask
 
 _REF = ModelRef("groq", "m-a")
 _ERROR = ProviderError.of(ProviderErrorCode.TIMEOUT, "groq", "m-a")
+_TRACE_EVENT = make_event(
+    "t1", 1, datetime(2025, 1, 1, tzinfo=UTC), EventKind.REPLY_DELTA, {"chars": 1}
+)
+assert not hasattr(_TRACE_EVENT, "error")  # an Ok result, not an Err
 
 INSTANCES: list[object] = [
     ErrorEvent("auth", "provider rejected credentials", False),
@@ -42,6 +48,7 @@ INSTANCES: list[object] = [
     FailFast(error=_ERROR, attempts=(_ERROR,)),
     Exhausted(error=_ERROR, attempts=(_ERROR,)),
     _ERROR,
+    _TRACE_EVENT.value,  # type: ignore[union-attr]
     ModelCallRecord(
         task=ModelTask.CHAT,
         provider="groq",

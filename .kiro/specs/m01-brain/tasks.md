@@ -124,31 +124,31 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
 
 ### 3. Trace stream and persistence (CP2)
 
-- [ ] 3.1 Implement `domain/trace/events.py`: the versioned `TraceEvent` with trace id, strictly increasing sequence, timezone-aware UTC timestamp, event kind and structured data; the event-kind constants for input, context, model call, tool invoked, tool result, reply delta, reply completed, reply incomplete and health changed; and per-kind data validation.
+- [x] 3.1 Implement `domain/trace/events.py`: the versioned `TraceEvent` with trace id, strictly increasing sequence, timezone-aware UTC timestamp, event kind and structured data; the event-kind constants for input, context, model call, tool invoked, tool result, reply delta, reply completed, reply incomplete and health changed; and per-kind data validation.
   - _Depends on: 1.3_
   - _Requirements: 6.1, 6.2, 10.4_
 
-- [ ] 3.2 Implement `domain/trace/redaction.py`: strip configured secret values, credential-shaped patterns, raw provider bodies and authorization headers from event data before it leaves the emitter. Returns new data; never mutates the input.
+- [x] 3.2 Implement `domain/trace/redaction.py`: strip configured secret values, credential-shaped patterns, raw provider bodies and authorization headers from event data before it leaves the emitter. Returns new data; never mutates the input.
   - _Depends on: 3.1_
   - _Requirements: 4.5, 6.6_
 
-- [ ] 3.3 Implement `adapters/sqlite_trace_store.py`: the append-only store with versioned migrations for traces, trace events, builds, evaluation runs and evaluation group results; `PRAGMA foreign_keys`, WAL, immediate transactions; primary key on trace id and sequence. Include a migration test asserting no row loss.
+- [x] 3.3 Implement `adapters/sqlite_trace_store.py`: the append-only store with versioned migrations for traces, trace events, builds, evaluation runs and evaluation group results; `PRAGMA foreign_keys`, WAL, immediate transactions; primary key on trace id and sequence. Include a migration test asserting no row loss.
   - _Depends on: 3.1_
   - _Requirements: 1.4, 6.5, 10.4_
 
-- [ ] 3.4 Implement `domain/trace/bus.py` and `domain/trace/emitter.py`: the emitter allocates sequence numbers, applies redaction, persists, then publishes; the bus manages subscriber lifecycle with bounded delivery and non-blocking publication, and a store write failure still delivers to live subscribers.
+- [x] 3.4 Implement `domain/trace/bus.py` and `domain/trace/emitter.py`: the emitter allocates sequence numbers, applies redaction, persists, then publishes; the bus manages subscriber lifecycle with bounded delivery and non-blocking publication, and a store write failure still delivers to live subscribers.
   - _Depends on: 3.2, 3.3_
   - _Requirements: 6.1, 6.4, 6.5, 6.6_
 
-- [ ] 3.5 Implement trace replay in `domain/trace/replay.py`: read a stored trace by id in sequence order, returning a typed not-found result for an unknown id.
+- [x] 3.5 Implement trace replay in `domain/trace/replay.py`: read a stored trace by id in sequence order, returning a typed not-found result for an unknown id.
   - _Depends on: 3.3_
   - _Requirements: 6.5_
 
-- [ ] 3.6 Write `tests/integration/test_trace_flow.py`: a synthetic request persists, streams to a subscriber, replays in order and contains no planted test secret; a subscriber disconnecting mid-stream does not affect the emitter.
+- [x] 3.6 Write `tests/integration/test_trace_flow.py`: a synthetic request persists, streams to a subscriber, replays in order and contains no planted test secret; a subscriber disconnecting mid-stream does not affect the emitter.
   - _Depends on: 3.4, 3.5_
   - _Requirements: 6.1, 6.4, 6.5, 6.6_
 
-- [ ] 3.7 **CP2 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp2-trace.md`. Commit `checkpoint(m01): add trace persistence, live bus and replay` and push.
+- [x] 3.7 **CP2 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp2-trace.md`. Commit `checkpoint(m01): add trace persistence, live bus and replay` and push.
   - _Depends on: 3.6_
   - _Requirements: 1.1, 1.2, 3.2_
 
