@@ -192,3 +192,14 @@ Append new entries below, newest last.
 - Fallback only before content is forwarded; an unrecognised error is fatal.
 - CP1 exists only in the working tree until the Owner tests and accepts it.
 **Commit:** none yet: pending Owner test. HEAD is `0b7c922` on `milestone/m01-brain` (the CP0 commit). Pushed: no.
+
+
+## 2026-12-05: Task 2.8 reopened, Python 3.12 CI failure in pushed CP1 commit 142f453
+
+**What happened:** the Owner pasted the log for run 47504777738, job `verify (3.12)`: `2 failed, 864 passed, 2 skipped`; 3.13 passed. Both failures were `TypeError: super(type, obj): obj must be an instance or subtype of type`, raised when a test assigned a name that is not a field on a `@dataclass(frozen=True, slots=True)` instance: `test_error_event_has_only_safe_fields` and `test_results_are_frozen`.
+**Cause:** CONFIRMED: those two tests, that message, and the common factor. INFERRED, not run on 3.12: on CPython 3.12 the generated frozen `__setattr__` still refers to the pre-slots class, so a non-field assignment raises `TypeError` where 3.13+ raises `AttributeError`. The local 3.14.7 `dataclasses.py` rewrites that class reference after slotting, which is consistent with the inference but is the 3.14 source. Product code is judged correct (the attribute is rejected and not set); the tests pinned an exception type that differs by version.
+**Fix:** tests only. The two tests now expect `(AttributeError, TypeError)` for a non-field name and assert the attribute is not set; `test_results_are_frozen` mutates a real field and expects `FrozenInstanceError`. Added `tests/unit/test_dataclass_cross_version.py` (7 types, 3 checks each, 21 tests). The audit found no other version-dependent assertion and no `src/` code that depends on the exception type.
+**Verified locally (Python 3.14.7 only):** `mellow-verify` exit 0, `887 passed, 2 skipped`; `lint-imports` 5 kept, 0 broken; secret-scan test passes. `ruff` and `mypy` are not installed here and were not run.
+**Not verified:** any run on Python 3.12 (not installed here, and none was installed). The new suite cannot fail on 3.14 for the old assertion style. Only the next CI run on 3.12 and 3.13 proves the fix.
+**Decisions:** [0006](../decisions/0006-oldest-python-runs-only-in-ci.md).
+**Commit:** none. HEAD is `142f453`. Pushed: no.

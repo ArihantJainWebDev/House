@@ -105,8 +105,14 @@ def test_usage_report_unknown_values_are_none() -> None:
 def test_error_event_has_only_safe_fields() -> None:
     assert [f.name for f in dataclasses.fields(ErrorEvent)] == ["code", "safe_message", "retryable"]
     error = ErrorEvent("auth", "provider rejected credentials", False)
-    with pytest.raises(AttributeError):
+    # Assigning a name that is not a field is rejected, but the exception type
+    # depends on the Python version: CPython <= 3.12 raises TypeError from the
+    # generated __setattr__ of a frozen+slots dataclass, 3.13+ raises
+    # AttributeError. The invariant is that the attribute is never set.
+    with pytest.raises((AttributeError, TypeError)):
         error.body = "raw"  # type: ignore[attr-defined]
+    assert not hasattr(error, "body")
+    assert not hasattr(error, "__dict__")
 
 
 def test_assistant_message_carries_tool_calls() -> None:

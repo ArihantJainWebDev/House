@@ -132,8 +132,15 @@ def test_results_are_frozen() -> None:
         decide_next(CHAIN, [fail(ProviderErrorCode.AUTH, A)]),
         decide_next((A,), [f]),
     ):
+        # A real field is rejected with FrozenInstanceError on every Python version.
+        field_name = dataclasses.fields(obj)[0].name
         with pytest.raises(dataclasses.FrozenInstanceError):
-            obj.index = 5 if isinstance(obj, TryNext) else None  # type: ignore[attr-defined,misc]  # noqa: B010
+            setattr(obj, field_name, None)
+        # An unknown name is rejected too, but the exception type depends on the
+        # Python version (TypeError on <= 3.12, AttributeError on 3.13+).
+        with pytest.raises((AttributeError, TypeError)):
+            obj.unknown = 1  # type: ignore[attr-defined]
+        assert not hasattr(obj, "unknown")
 
 
 @pytest.mark.parametrize("code", list(ProviderErrorCode))

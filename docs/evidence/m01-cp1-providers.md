@@ -123,3 +123,82 @@ None seen. The `tests/property` directory holds 3 tests (error safety, settings 
 **Demonstrates:** (`mock`) the `ChatModel` port, the shared error table, chain selection, the Provider Layer and the scripted fake satisfy 866 offline tests (778 unit, 3 property, 79 contract plus 2 skips, 6 architecture), and the fake and the HTTP adapter pass one shared contract suite. A retryable failure before any content fails over and marks the second record `fallback=True`; a fatal failure stops at once and the next model receives no request; exhaustion yields exactly one final error event with a fixed safe message; a fake secret placed in an exception message, response header, response body and API key does not appear in any event, record or model repr. (`local`) the `domain -> adapters` import is rejected by two layer rules and the check recovers when the violation is removed; the secret scan, the guard and the `.env` ignore rule behave as in CP0; the HTTP adapter parsed one hand-written stream from a stub server over a real local socket; the CP0 test that failed in a system-Python layout is reproduced, fixed and covered by regression tests that fail on the old logic.
 
 **Does not demonstrate:** any behaviour of a real provider (no `live` result exists); that the hosted base URLs or the stream assumptions are right; that CP0's GitHub CI failure is fixed (the fix is reproduced locally only, the GitHub log was never read, and Python 3.12/3.13 were not run); any chat, trace, tool, memory or evaluation capability; any latency or quality. It is not an acceptance claim: the Owner's test (`docs/user-testing/m01-cp1-providers.md`) has not been run, and nothing is committed.
+
+
+## Addendum: first GitHub Actions result for this commit
+
+- **Date:** 2026-12-05
+- **Commit:** `142f453` on `milestone/m01-brain`, run id 47504777738 (run number 2)
+- **Kind:** live (real GitHub-hosted `windows-latest` runner)
+
+| Job | Result | Detail |
+| --- | --- | --- |
+| `verify (3.13)` | **success** | Install, Verify and post steps all succeeded. This is the first live run of the CP1 code, and of the CP0 fix: the four architecture tests that failed in run 1 no longer fail. |
+| `verify (3.12)` | **failure** | Install succeeded; the `Verify` step failed about 7 seconds after it started. A step of that length means the test stage ran, so something in the suite failed on 3.12. |
+
+### What is known and not known
+
+- **Known:** the CP0 CI fix is confirmed on Python 3.13. The CP1 provider layer ran its full offline suite on Python 3.13 without failure.
+- **Known:** the 3.12 job fails in the `Verify` step, not in setup or install. The annotation reads only "Process completed with exit code 1".
+- **Not known:** which test failed on 3.12 and why. The log was not retrievable by the agent (GitHub requires a login for job logs; `gh` is not installed).
+- **Correction to earlier claims:** the CP1 gate reported, from reading the code, that no construct needing Python 3.13 or later was found. That reading did not cover behavioural differences between 3.12 and 3.13 (for example asyncio cancellation, async generator closing or Hypothesis behaviour), and it did not predict this failure. It was an inference, not a test, and it was incomplete.
+- **Consequence:** the CP1 acceptance stands for what was tested (offline behaviour on Python 3.14.7 and, now, 3.13), but the claim "works on Python 3.12" does not hold until the failure is understood and fixed. `pyproject.toml` declares `requires-python = ">=3.12"`, so 3.12 is a supported target.
+- **Next step:** read the 3.12 failure, reproduce it, fix it with a regression test, push, and check CI again before starting CP2.
+
+
+## Addendum 2: Python 3.12 failure diagnosed
+
+- **Date:** 2026-12-05
+- **Commit under test:** `142f453` (CI run 47504777738, job `verify (3.12)`, Windows, Python 3.12)
+- **Source of the failure facts:** the CI log pasted by the Owner.
+- **Kind:** the failure is **live** (GitHub runner). The fix was verified **local** on Python 3.14.7 only.
+
+**Correction to the first addendum.** That addendum's "Not known: which test failed on 3.12 and why" is now answered by the log the Owner pasted. The earlier lines are kept as history; this section supersedes them. The first addendum's statement that the 3.12 job fails "in the `Verify` step" still stands.
+
+### CONFIRMED (from the CI log and from files read here)
+
+- Python 3.12 result: `2 failed, 864 passed, 2 skipped` (866 total). Python 3.13 passed.
+- The two failing tests:
+  1. `tests/unit/test_chat_model_types.py::test_error_event_has_only_safe_fields`: `error.body = "raw"` on a frozen, slotted `ErrorEvent`, expected `pytest.raises(AttributeError)`.
+  2. `tests/unit/test_provider_selection.py::test_results_are_frozen`: `obj.index = ...` where `obj` is a `FailFast` or `Exhausted` (`index` is a field of `TryNext` only), expected `pytest.raises(dataclasses.FrozenInstanceError)`.
+- Both raised `TypeError: super(type, obj): obj must be an instance or subtype of type`, from dataclass-generated code (`<string>:5`).
+- Common factor: assignment of a name that is not a dataclass field, on a `@dataclass(frozen=True, slots=True)` instance. Both classes are declared that way in `src/mellow/ports/chat_model.py` and `src/mellow/domain/providers/selection.py`.
+- In the local Python 3.14.7 `dataclasses.py` (the 3.14 source, not 3.12), the generated frozen `__setattr__` raises `FrozenInstanceError` when `type(self) is __class__` or the name is a field, and otherwise calls `super(__class__, self).__setattr__(name, value)`. After `slots=True` rebuilds the class, 3.14 rewrites the `__class__` cell of the generated functions to the new class (`_update_func_cell_for__class__`, called from the slots path).
+
+### INFERRED (not run on 3.12)
+
+- On 3.12 the cell is not rewritten, so `__class__` still names the pre-slots class. A non-field assignment then skips the first branch (the instance is of the new class and the name is not a field) and reaches `super(old_class, self)`, which raises the `TypeError` seen in CI. A real field still raises `FrozenInstanceError`, because the `name in {fields}` test is true. 3.13 and later fix this, which matches 3.13 passing. This explains the CI evidence and agrees with the 3.14 source, but the 3.12 `dataclasses` source was not read and 3.12 was not run here.
+- Therefore the product code is judged correct: on every version the instance rejects the unknown attribute and does not set it. Only the exception type differs.
+
+### Fix (tests only; no file under `src/` changed)
+
+- `test_error_event_has_only_safe_fields`: the field-list assertion is kept. The assignment now expects `(AttributeError, TypeError)`, then asserts `not hasattr(error, "body")` and `not hasattr(error, "__dict__")`.
+- `test_results_are_frozen`: it now sets the first real field (from `dataclasses.fields(obj)`) and expects `FrozenInstanceError`, then separately assigns an unknown name, expects `(AttributeError, TypeError)` and asserts the name is not set.
+- New `tests/unit/test_dataclass_cross_version.py`: parametrised over `ErrorEvent`, `ModelRef`, `TryNext`, `FailFast`, `Exhausted`, `ProviderError` and `ModelCallRecord`; for each it pins (a) a real field raises `FrozenInstanceError`, (b) an unknown name raises `AttributeError` or `TypeError` and is not set, (c) no `__dict__`. Adding a type is one list entry.
+- **What this suite can and cannot show.** On 3.14 the old assertion style (`pytest.raises(AttributeError)` for a non-field name) also passes, so the new tests cannot fail on 3.14 for that style. The old pattern would fail under 3.12 semantics because 3.12 raises `TypeError`, which `pytest.raises(AttributeError)` does not catch. That is explained, not demonstrated here. The guard value of the new suite is on the 3.12 CI job.
+
+### Audit (every test and module under `tests/` and `src/` read by search and by file)
+
+| Location | What | Kind |
+| --- | --- | --- |
+| `tests/unit/test_chat_model_types.py:82-83` | `setattr(value, <first field>, None)`, 10 types | field, stable |
+| `tests/unit/test_chat_model_types.py:108-109` | `error.body = "raw"` | **non-field, version-dependent** (fixed) |
+| `tests/unit/test_provider_selection.py:135-136` | `obj.index = ...` on `TryNext` | field, stable |
+| `tests/unit/test_provider_selection.py:135-136` | same line on `FailFast` and `Exhausted` | **non-field, version-dependent** (fixed) |
+| `tests/unit/test_provider_errors.py:111-112` | `err.retryable = True` (an `init=False` field of `ProviderError`) | field, stable |
+| `tests/unit/test_provider_layer.py:316-317` | `rec.records[0].provider = "x"` | field, stable |
+| `tests/unit/test_types.py:18-21` | `Ok(1).value`, `Err(1).error` (frozen, not slotted) | field, stable |
+
+- The `TypeError` expectations at `test_provider_errors.py:113-117` are on constructor calls, not on attribute assignment. They do not depend on this behaviour.
+- `src/` has no `except` of `AttributeError`, `TypeError` or `FrozenInstanceError` and no code that depends on the exception type. `ProviderError.__post_init__` uses `object.__setattr__`, which is version-independent. `shared`, `ports`, `domain/providers`, `adapters` and `bootstrap/settings.py` tests had no other non-field assignment inside `pytest.raises`.
+- Other 3.12/3.13 differences: tests use `asyncio.run`, `task.cancel()` with `pytest.raises(asyncio.CancelledError)`, and `aclose()` on async generators. The 3.12 run passed all of them, so there is no evidence of an issue; I did not find one by reading. `type X = ...` appears only in `src/mellow/shared/types.py` (`Result`) and `tests/contract/test_chat_model.py:75` (`Observed`), used as annotations, with no runtime introspection found. The only 3.12 failures were the two above.
+
+### Local verification (Python 3.14.7 only)
+
+- `mellow-verify`: architecture PASS, tests PASS (`887 passed, 2 skipped`), evaluation NOT AVAILABLE (harness not built; task 7.6); exit code 0. The 21 added tests are the 7 types times 3 checks.
+- `lint-imports`: 5 kept, 0 broken. The secret-scan test passes (20 passed). No key-shaped strings were added.
+- `ruff` and `mypy` are not installed in this environment, so lint and type checks were not run.
+
+### Status of the claim
+
+The fix is verified locally on **Python 3.14.7 only**. Python 3.12 was not available and not run. It is proven only by the next CI run on **both 3.12 and 3.13**, which has not happened. Until that run is green, "works on Python 3.12" stays unproven. Nothing is committed or pushed.

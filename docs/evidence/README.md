@@ -60,4 +60,4 @@ What this checkpoint demonstrates. What it does **not** demonstrate. Not an acce
 | Checkpoint | Date | Commit | Verdict |
 | --- | --- | --- | --- |
 | [m01-cp0-foundation](m01-cp0-foundation.md) | 2026-12-05 | `checkpoint(m01): establish project foundation` | Agent-verified; Owner accepted the user test guide 2026-12-05 (T9 skipped). **GitHub CI failed on its first run** (run 47497360718, Python 3.12 and 3.13); see the addendum in the record |
-| [m01-cp1-providers](m01-cp1-providers.md) | 2026-12-05 | `checkpoint(m01): add provider layer and fallback` | Agent-verified; Owner accepted 2026-12-05 (T7, the real-provider check, not run). Includes the fix for the CP0 CI defect, verified locally only |
+| [m01-cp1-providers](m01-cp1-providers.md) | 2026-12-05 | `checkpoint(m01): add provider layer and fallback` | Agent-verified; Owner accepted 2026-12-05 (T7, the real-provider check, not run). Includes the fix for the CP0 CI defect, verified locally only. **CI on Python 3.12 failed 2 tests** (run 47504777738; 3.13 passed); the test-only fix is in the working tree, pending a push and a green CI run (Addendum 2) |
