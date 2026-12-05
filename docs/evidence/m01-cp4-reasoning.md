@@ -110,3 +110,14 @@ It does **not** demonstrate live model routing, a UI, terminal interfaces, the e
 - **Q3:** E. Show all useful structured information, emphasizing errors, fallbacks, tool calls, latency and token usage.
 
 The CP4 commit was created after this verdict, per Decision 0003.
+
+
+## CP4 recovery addendum: task 5.7
+
+- **CI run:** `47523731758` failed on Python 3.12 only with `tests/unit/test_context_assembler.py::test_assembled_context_is_frozen_and_slotted`; the result was `1 failed, 1345 passed, 2 skipped`. Python 3.13 passed.
+- **Cause:** This is another version-dependent non-field assignment assertion on a frozen, slotted dataclass. Python 3.12 can raise `TypeError: super(type, obj): obj must be an instance or subtype of type` for the unknown-attribute assignment path.
+- **Fix:** Test-only. The real field mutation continues to require `dataclasses.FrozenInstanceError`; unknown-attribute assignment accepts `(AttributeError, TypeError)` and asserts that the attribute was not set. The test also asserts the slotted object has no `__dict__`. Production code was not changed.
+- **Audit:** The complete `test_context_assembler.py` file had no other version-dependent exact exception assertions or frozen/slotted unknown-attribute assignments. The CP4 tests under `tests/integration/` had no matching pattern.
+- **Local verification:** The fix was verified locally with Python 3.14.7 only. Python 3.12 was not run locally. The next CI run proves the cross-version result.
+
+This addendum does not change the Owner's CP4 answers or verdict.

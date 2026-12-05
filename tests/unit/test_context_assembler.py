@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -113,10 +114,12 @@ def test_assembled_context_is_frozen_and_slotted() -> None:
     assert isinstance(result, Ok)
     context = result.value
     assert isinstance(context, AssembledContext)
-    with pytest.raises((AttributeError, TypeError)):
+    with pytest.raises(FrozenInstanceError):
         context.estimated_tokens = 0  # type: ignore[misc]
-    with pytest.raises(AttributeError):
+    with pytest.raises((AttributeError, TypeError)):
         context.unknown = True  # type: ignore[attr-defined]
+    assert not hasattr(context, "unknown")
+    assert not hasattr(context, "__dict__")
 
 
 def test_no_durable_store_or_network_dependency_is_used() -> None:
