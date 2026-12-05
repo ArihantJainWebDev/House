@@ -55,6 +55,13 @@ layers = [
     "mellow.shared",
 ]
 
+# Rule 1a: interfaces must use application rather than skipping to domain.
+[[tool.importlinter.contracts]]
+name = "Rule 1a: interfaces do not import domain directly"
+type = "forbidden"
+source_modules = ["mellow.interfaces"]
+forbidden_modules = ["mellow.domain"]
+
 # Rule 2: domain never imports adapters.
 [[tool.importlinter.contracts]]
 name = "Rule 2: domain does not import adapters"
