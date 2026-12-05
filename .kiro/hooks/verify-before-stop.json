@@ -6,11 +6,11 @@
       "trigger": "Stop",
       "action": {
         "type": "command",
-        "command": "python -m mellow.verify"
+        "command": ".venv\\Scripts\\python.exe -m mellow.verify"
       },
-      "description": "Runs the full offline verification suite (architecture checks, unit, property, contract and integration tests, then the offline evaluation harness) whenever the agent finishes, so a session cannot end on a broken build. Enable once the verify entry point exists in m01 task 1.5.",
+      "description": "Runs the full offline verification suite (architecture checks, then the tests, then the offline evaluation stage, which reports NOT AVAILABLE until the harness exists) whenever the agent finishes, so a session cannot end on a broken build. Uses the project's own interpreter (.venv) by relative path, run from the repo root. Enabled as of CP0 (m01 task 1.8).",
       "timeout": 600,
-      "enabled": false
+      "enabled": true
     }
   ]
 }

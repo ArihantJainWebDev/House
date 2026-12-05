@@ -92,3 +92,53 @@ Append new entries below, newest last.
 - The guard is a pre-write control, not a history scanner. The tracked-file secret scan is m01 task 1.5.
 
 **Commit:** see `docs/evidence/m01-cp0-process-foundation.md`. Branch `milestone/m01-brain`.
+
+## 2026-12-05 — CP0 (m01 tasks 1.1–1.8) — Project foundation, gate and hooks
+
+**Session goal:** Build the installable project foundation and run the CP0 gate, then hand it to the Owner for testing without committing.
+**Tasks attempted:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7 (built in earlier sessions, uncommitted) and 1.8 (the CP0 gate, this session).
+**What was built:**
+- `src/mellow/` package skeleton: `shared`, `ports`, `domain`, `application`, `adapters`, `features`, `interfaces`, `bootstrap`, each with `__init__.py`. Also `tests/{unit,property,contract,integration,architecture}`, `evals/scenarios/` and `tools/`, with `.gitkeep` files in the empty ones.
+- `pyproject.toml`: metadata, Python >=3.12, pinned dev dependencies, console entry points `mellow`, `mellow-trace` and `mellow-verify`, and the pytest configuration with the `live` marker excluded by default.
+- `src/mellow/shared/ids.py`, `errors.py`, `types.py`, `clock.py`: identifiers, typed errors that are safe to print, `Result` (`Ok`/`Err`), and the `Clock` protocol.
+- `src/mellow/adapters/system_clock.py`: the default clock.
+- `src/mellow/bootstrap/settings.py`: `.env` plus environment loader, `Secret` wrapper that prints as `Secret(***)`, required `MELLOW_TIMEZONE`, loopback-only bind host, provider chains.
+- `tests/conftest.py`: the shared Hypothesis profile (100 examples, seed blob printed on failure) and fixtures.
+- `tests/architecture/test_layers.py`: drives the five import-linter rules.
+- `tests/unit/test_no_secrets_tracked.py`: scans tracked files for key patterns.
+- `tests/unit/test_clock.py`, `test_errors.py`, `test_harness.py`, `test_ids.py`, `test_settings.py`, `test_types.py`, `test_verify.py` and `tests/property/test_error_safety.py`, `test_settings_repr_safety.py`.
+- `src/mellow/verify.py` and the `mellow-verify` entry point: architecture, tests, then evaluation (NOT AVAILABLE until task 7.6; FAIL under `--strict`).
+- `.github/workflows/verify.yml`: `windows-latest`, Python 3.12 and 3.13, runs `mellow-verify`. Never run on GitHub.
+- This session (1.8): `.kiro/hooks/tests-on-save.json` and `verify-before-stop.json` enabled and switched to `.venv\Scripts\python.exe`; `docs/decisions/0003-commit-after-owner-test.md`; edits to `.kiro/steering/working-rules.md`, `docs/decisions/README.md` and `docs/user-testing/README.md` for the new commit order; `docs/user-testing/m01-cp0-foundation.md`; `docs/evidence/m01-cp0-foundation.md`.
+- Deliberately not built: any model call, memory, trace, tool, chat interface or evaluation harness.
+**Tests run:**
+| Command | Kind | Result |
+| --- | --- | --- |
+| `.\.venv\Scripts\mellow-verify.exe` | local | exit 0; architecture PASS, tests PASS (`106 passed in 4.38s`), evaluation NOT AVAILABLE |
+| `.\.venv\Scripts\mellow-verify.exe --strict` | local | exit 1; evaluation FAIL (unavailable stage counts as failure) |
+| `.\.venv\Scripts\python.exe -m pytest -q` | local | `106 passed in 4.42s` (100 unit, 2 property, 4 architecture) |
+| `.\.venv\Scripts\lint-imports.exe` | local | `Contracts: 5 kept, 0 broken.` |
+| Deliberate `import mellow.interfaces` in `domain`, then `lint-imports.exe` | local | exit 1, `Contracts: 4 kept, 1 broken.`; after deleting the file, `5 kept, 0 broken.` |
+| `tests/unit/test_no_secrets_tracked.py` | local | `20 passed in 0.26s` |
+| `scripts/guard.py` × 7 cases | local | 4 blocked (exit 2), 3 allowed (exit 0) |
+| Hook commands run by hand from the repo root | local | `102 passed in 3.57s`; `mellow.verify` exit 0 |
+**Evaluation:** not run. The harness is m01 tasks 7.1–7.6. The evaluation stage reports NOT AVAILABLE.
+**Bugs found:**
+- Task 1.5: a test of the `live` marker was found to be fragile and was fixed in that task. The failure output is not reproduced here because it was not re-run this session.
+- Task 1.4: `tzdata` was found to be needed for `ZoneInfo` and is pinned in `pyproject.toml` (`tzdata==2026.6`).
+- A shell virtual environment on this machine was broken, which forced a project-local `.venv`. Plain `python` and `pip` on PATH belong to the old Mellow project.
+- Task 1.6: the verify module was placed at `src/mellow/verify.py` rather than `tools/verify.py` as the task text says. `tools/` holds only a `.gitkeep`.
+- Task 1.5: test configuration lives in `pyproject.toml`, with no `pytest.ini` file, though the task text names `pytest.ini`.
+- Task 1.8: both disabled hook commands called plain `python`, which resolves to the wrong environment on this machine. They now call `.venv\Scripts\python.exe` by relative path. Found by reading the hook files before enabling them.
+- No property-test counterexample or seed was produced in this session.
+**Decisions:** [0003](../decisions/0003-commit-after-owner-test.md): commit and push of a checkpoint happen only after the agent gate passes and the Owner has tested it. CP0 is therefore left uncommitted. The checkpoint task text in `tasks.md` is not edited, since the task tool keys on that text.
+**Assumptions still unverified:**
+- The GitHub Actions workflow works on `windows-latest` with Python 3.12 and 3.13. It has not run.
+- The editor fires `tests-on-save` and `verify-before-stop` as configured. Only the commands were run by hand.
+- The Owner's real `.env` loads with the new settings loader once `MELLOW_TIMEZONE` is added and `LMSTUDIO_BASE_URL` is renamed to `LOCAL_BASE_URL`. The agent did not read that file.
+**Known limitations:**
+- No model call, memory, trace, tool or evaluation scoring.
+- Only Python 3.14.7 was exercised locally.
+- `guard-secrets-and-kiro` still calls plain `python`; harmless because `scripts/guard.py` uses only the standard library.
+- CP0 exists only in the working tree until the Owner tests and accepts it.
+**Commit:** none yet: pending Owner test. HEAD is `b1840be` on `milestone/m01-brain`. Pushed: no.

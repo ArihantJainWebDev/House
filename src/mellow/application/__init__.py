@@ -1,0 +1,1 @@
+"""Application layer: reasoning loop, context assembly and orchestration over the domain. Dependency rule: interfaces -> application -> domain -> ports; adapters implement ports; bootstrap wires adapters; shared imports nothing from the project."""

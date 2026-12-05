@@ -1,0 +1,101 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create the package skeleton: `src/mellow/` with `shared/`, `ports/`, `domain/`, `application/`, `adapters/`, `features/`, `interfaces/`, `bootstrap/`, each with `__init__.py`; and `tests/unit/`, `tests/property/`, `tests/contract/`, `tests/integration/`, `tests/architecture/`, `evals/scenarios/`, `tools/`.": [
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796452596035
+      },
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796452694714
+      }
+    ],
+    "1.2 Write `pyproject.toml`: project metadata, Python >=3.12, pinned dev dependencies (pytest, hypothesis, import-linter, httpx, starlette, uvicorn, rich), console entry points for `mellow`, `mellow-trace` and `mellow-verify`, and packaging that includes `src/mellow`. Install editable into the existing `.venv` and confirm the package imports.": [
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796452711372
+      },
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796452863715
+      }
+    ],
+    "1.3 Implement `shared/`: `ids.py` (trace, run and request identifiers), `errors.py` (typed error hierarchy whose string form is safe by construction and never carries a provider body), `types.py` (shared value types), `clock.py` (timezone-aware UTC `Clock` protocol default implementation lives in adapters).": [
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796452711784
+      },
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796453098895
+      }
+    ],
+    "1.4 Implement `bootstrap/settings.py`: load `.env` then environment with environment winning, no I/O at import, provider chains parsed from `provider:model` strings per task, Owner timezone required and never defaulted to a geographic zone, bind address rejected unless loopback, secret fields excluded from `repr`. Write unit tests for precedence, missing-value errors, loopback rejection and `repr` safety.": [
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796453115129
+      },
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796453342082
+      }
+    ],
+    "1.5 Add the test harness: `tests/conftest.py` with the shared Hypothesis profile (≥100 examples, seed printed on failure) and temp-store fixtures; `pytest.ini` settings registering the `live` marker and excluding it by default; `tests/architecture/test_layers.py` driving import-linter contracts for the five layer rules; `tests/unit/test_no_secrets_tracked.py` scanning tracked files for key patterns.": [
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796453115590
+      },
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796453342373
+      }
+    ],
+    "1.6 Implement `tools/verify.py` and the `mellow-verify` entry point: run architecture checks, the offline test suite, then the offline evaluation harness in order, stopping at the first failure and returning a non-zero exit code. Until the harness exists (task 7.6) it reports the eval stage as not yet available rather than passing silently.": [
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796453355282
+      },
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796453526649
+      }
+    ],
+    "1.7 Add `.github/workflows/verify.yml`: on `windows-latest`, Python 3.12 and 3.13, non-editable install from a clean checkout, then `mellow-verify`. No credentials are provided to the workflow.": [
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796453532681
+      },
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796454208587
+      }
+    ],
+    "1.8 **CP0 checkpoint.** Run `mellow-verify`; confirm a deliberately added upward import fails the architecture check and then remove it; confirm the secret scan passes; enable the `tests-on-save` and `verify-before-stop` hooks now that their commands exist. Write the journal entry and `docs/evidence/m01-cp0-foundation.md` from real output. Commit `checkpoint(m01): establish project foundation` and push `milestone/m01-brain`.": [
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796454208901
+      },
+      {
+        "executionId": "30fc1841-4255-459e-bf25-c328b1859264",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796454747526
+      }
+    ]
+  }
+}

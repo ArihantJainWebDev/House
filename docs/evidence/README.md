@@ -59,3 +59,4 @@ What this checkpoint demonstrates. What it does **not** demonstrate. Not an acce
 
 | Checkpoint | Date | Commit | Verdict |
 | --- | --- | --- | --- |
+| [m01-cp0-foundation](m01-cp0-foundation.md) | 2026-12-05 | `checkpoint(m01): establish project foundation` | Agent-verified; Owner accepted the user test guide 2026-12-05 (T9 skipped) |

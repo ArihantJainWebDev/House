@@ -1,0 +1,98 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mellow"
+version = "0.1.0"
+description = "Mellow: local-first assistant brain"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "httpx==0.29.0",
+    "starlette==1.10.0",
+    "uvicorn==0.55.0",
+    "rich==15.0.0",
+    "tzdata==2026.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "hypothesis==6.170.28",
+    "import-linter==2.17",
+]
+
+[project.scripts]
+mellow = "mellow.interfaces.launcher:main"
+mellow-trace = "mellow.interfaces.cli_trace:main"
+mellow-verify = "mellow.verify:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["mellow*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m \"not live\""
+markers = [
+    "live: tests that call real external services; deselected by default",
+]
+
+[tool.importlinter]
+root_package = "mellow"
+include_external_packages = false
+
+# Rule 1: nothing imports upward. shared is the lowest layer, so every layer may use it.
+[[tool.importlinter.contracts]]
+name = "Rule 1: interfaces > application > domain > ports > shared"
+type = "layers"
+layers = [
+    "mellow.interfaces",
+    "mellow.application",
+    "mellow.domain",
+    "mellow.ports",
+    "mellow.shared",
+]
+
+# Rule 2: domain never imports adapters.
+[[tool.importlinter.contracts]]
+name = "Rule 2: domain does not import adapters"
+type = "forbidden"
+source_modules = ["mellow.domain"]
+forbidden_modules = ["mellow.adapters"]
+
+# Rule 3: only bootstrap names concrete adapters.
+[[tool.importlinter.contracts]]
+name = "Rule 3: only bootstrap imports adapters"
+type = "forbidden"
+source_modules = [
+    "mellow.interfaces",
+    "mellow.application",
+    "mellow.domain",
+    "mellow.ports",
+    "mellow.shared",
+    "mellow.features",
+]
+forbidden_modules = ["mellow.adapters"]
+
+# Rule 4: feature modules do not import each other's internals.
+[[tool.importlinter.contracts]]
+name = "Rule 4: features are independent of each other"
+type = "independence"
+modules = ["mellow.features.*"]
+
+# Rule 5: shared imports nothing else from the project.
+[[tool.importlinter.contracts]]
+name = "Rule 5: shared imports nothing from the project"
+type = "forbidden"
+source_modules = ["mellow.shared"]
+forbidden_modules = [
+    "mellow.interfaces",
+    "mellow.application",
+    "mellow.domain",
+    "mellow.ports",
+    "mellow.adapters",
+    "mellow.features",
+    "mellow.bootstrap",
+]

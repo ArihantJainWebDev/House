@@ -1,0 +1,1 @@
+"""Shared layer: types, errors, ids and clock; imports nothing from the project. Dependency rule: interfaces -> application -> domain -> ports; adapters implement ports; bootstrap wires adapters; shared imports nothing from the project."""

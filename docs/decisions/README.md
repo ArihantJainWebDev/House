@@ -55,3 +55,4 @@ What this makes easy, what it makes hard, what it rules out, and what must chang
 | --- | --- | --- | --- |
 | 0001 | Process foundation for Mellow | 2026-12-05 | accepted |
 | 0002 | User test guide per checkpoint; "run up to checkpoint N" | 2026-12-05 | accepted |
+| 0003 | A checkpoint is committed and pushed only after the Owner has tested it | 2026-12-05 | accepted |

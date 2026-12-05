@@ -8,19 +8,20 @@ One guide per checkpoint: `mNN-cpN-<slug>.md`. The Owner runs it by hand, so eac
 | Agent | Kiro | `mellow-verify`, diff and secret scan, evidence record |
 | User | The Owner | This guide, run on the Owner's machine and keys |
 
-A checkpoint is **user-verified** only after the Owner's answers are recorded in its guide and the verdict is not Reject. The agent never fills in the Owner's answers.
+A checkpoint is **user-verified** only after the Owner's answers are recorded in its guide and the verdict is not Reject. It is **committed** only after that verdict: the commit and push happen after the Owner's test, never before (Decision 0003). The agent never fills in the Owner's answers.
 
 ## The command
 
-> **"Run up to checkpoint N"** — Kiro executes every unfinished task through checkpoint N in dependency order, runs the checkpoint gate, writes the journal entry, evidence record and this guide, commits, pushes, and stops. It does not start checkpoint N+1.
+> **"Run up to checkpoint N"** — Kiro executes every unfinished task through checkpoint N in dependency order, runs the checkpoint gate, writes the journal entry, evidence record and this guide, and stops with the work uncommitted. It does not commit or push, and it does not start checkpoint N+1. The commit and push follow the Owner's verdict.
 
 ## Checkpoint status
 
 | Status | Meaning |
 | --- | --- |
 | In progress | Tasks are still being built |
-| Agent-verified | Gate passed, evidence written, pushed. Awaiting the Owner |
-| User-verified | Owner ran the guide and the verdict is Accept or Accept with notes |
+| Agent-verified | Gate passed, evidence and guide written. Uncommitted. Awaiting the Owner |
+| User-verified | Owner ran the guide and the verdict is Accept or Accept with notes. Still uncommitted |
+| Committed | Committed and pushed after the Owner's verdict |
 | User-rejected | Owner found a defect. Fix, re-run the gate, update the guide, retest |
 
 ## Guide format
@@ -29,7 +30,7 @@ A checkpoint is **user-verified** only after the Owner's answers are recorded in
 # mNN CPn — <checkpoint name>: user test guide
 
 - **Status:** Agent-verified, awaiting Owner
-- **Commit:** <sha> on <branch>
+- **Commit:** pending: committed after you test (then `<sha>` on `<branch>`)
 - **Time needed:** about N minutes
 - **You need:** what must be installed, running or configured
 
@@ -92,3 +93,4 @@ A single line is enough. A bare "all pass" is accepted only when the guide has n
 
 | Guide | Status | Verdict |
 | --- | --- | --- |
+| [m01-cp0-foundation](m01-cp0-foundation.md) | User-verified, committed | Accept |

@@ -28,7 +28,7 @@ How work proceeds on Mellow. These rules exist to keep a 108-feature project fro
 
 ## Checkpoint rules
 
-A checkpoint is a verified GitHub state, not merely a commit. It is valid only when all of the following have happened in order:
+A checkpoint is a verified state that reaches GitHub only after the Owner has tested it, not merely a commit. It is valid only when all of the following have happened in order:
 
 1. Every task in the checkpoint is complete.
 2. Targeted tests for the changed code pass.
@@ -36,24 +36,26 @@ A checkpoint is a verified GitHub state, not merely a commit. It is valid only w
 4. The offline evaluation harness passes with no group below baseline.
 5. The secret scan passes and the diff has been inspected for scope.
 6. A journal entry is written from the real output.
-7. A commit is created on the milestone branch.
-8. The branch is pushed.
-9. A user test guide is written to `docs/user-testing/mNN-cpN-<slug>.md`, following `docs/user-testing/README.md`.
-10. A checkpoint report is given to the Owner: what was built, what was tested, measurements, known limitations, and the path to the guide.
+7. A user test guide is written to `docs/user-testing/mNN-cpN-<slug>.md`, following `docs/user-testing/README.md`, and an evidence record to `docs/evidence/`.
+8. A checkpoint report is given to the Owner: what was built, what was tested, measurements, known limitations, and the path to the guide. The work is still **uncommitted** at this point.
+9. The Owner runs the guide and records answers and a verdict of Accept or Accept with notes.
+10. Only then is a commit created on the milestone branch and the branch pushed.
 
-If a step fails, the checkpoint is not reported as reached. Fix and re-run.
+If a step fails, the checkpoint is not reported as reached. Fix and re-run. Decision 0003 sets this order. It overrides the commit and push wording at the end of each checkpoint task in `tasks.md`.
 
 ### Running a checkpoint
 
-The Owner drives the work with **"run up to checkpoint N"**. That means: execute every unfinished task through checkpoint N in dependency order, run the gate, produce the journal entry, evidence record and user test guide, commit, push, and stop. Never begin checkpoint N+1 without being told to.
+The Owner drives the work with **"run up to checkpoint N"**. That means: execute every unfinished task through checkpoint N in dependency order, run the gate, produce the journal entry, evidence record and user test guide, and stop. Do **not** commit or push at that point. Never begin checkpoint N+1 without being told to.
 
-A checkpoint has three verification layers and three statuses:
+A checkpoint has three verification layers and four statuses:
 
 - **Logical:** tests, properties, architecture checks, evaluation.
 - **Agent:** the full gate run, diff and secret scan, evidence record.
 - **User:** the Owner runs the guide and records answers.
 
-Status is **agent-verified** after step 10 and **user-verified** only after the Owner's answers are recorded and the verdict is not Reject. Never write the Owner's answers or verdict. Report an agent-verified checkpoint as "ready for your test", never as done.
+Status is **agent-verified** after step 8 (gate passed, evidence, journal entry and guide written, work **uncommitted**), **user-verified** only after the Owner's answers are recorded and the verdict is not Reject, and **committed** after the commit and push that follow the verdict. Never write the Owner's answers or verdict. Report an agent-verified checkpoint as "ready for your test", never as done.
+
+While a checkpoint is uncommitted, the working tree holds the only copy. Never run `git clean`, `git checkout .`, `git reset --hard` or `git stash` against it.
 
 ## Branches and commits
 

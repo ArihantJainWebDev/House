@@ -56,35 +56,35 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
 
 ### 1. Project foundation (CP0)
 
-- [ ] 1.1 Create the package skeleton: `src/mellow/` with `shared/`, `ports/`, `domain/`, `application/`, `adapters/`, `features/`, `interfaces/`, `bootstrap/`, each with `__init__.py`; and `tests/unit/`, `tests/property/`, `tests/contract/`, `tests/integration/`, `tests/architecture/`, `evals/scenarios/`, `tools/`.
+- [x] 1.1 Create the package skeleton: `src/mellow/` with `shared/`, `ports/`, `domain/`, `application/`, `adapters/`, `features/`, `interfaces/`, `bootstrap/`, each with `__init__.py`; and `tests/unit/`, `tests/property/`, `tests/contract/`, `tests/integration/`, `tests/architecture/`, `evals/scenarios/`, `tools/`.
   - _Depends on: none_
   - _Requirements: 2.1, 2.5_
 
-- [ ] 1.2 Write `pyproject.toml`: project metadata, Python >=3.12, pinned dev dependencies (pytest, hypothesis, import-linter, httpx, starlette, uvicorn, rich), console entry points for `mellow`, `mellow-trace` and `mellow-verify`, and packaging that includes `src/mellow`. Install editable into the existing `.venv` and confirm the package imports.
+- [x] 1.2 Write `pyproject.toml`: project metadata, Python >=3.12, pinned dev dependencies (pytest, hypothesis, import-linter, httpx, starlette, uvicorn, rich), console entry points for `mellow`, `mellow-trace` and `mellow-verify`, and packaging that includes `src/mellow`. Install editable into the existing `.venv` and confirm the package imports.
   - _Depends on: 1.1_
   - _Requirements: 2.1_
 
-- [ ] 1.3 Implement `shared/`: `ids.py` (trace, run and request identifiers), `errors.py` (typed error hierarchy whose string form is safe by construction and never carries a provider body), `types.py` (shared value types), `clock.py` (timezone-aware UTC `Clock` protocol default implementation lives in adapters).
+- [x] 1.3 Implement `shared/`: `ids.py` (trace, run and request identifiers), `errors.py` (typed error hierarchy whose string form is safe by construction and never carries a provider body), `types.py` (shared value types), `clock.py` (timezone-aware UTC `Clock` protocol default implementation lives in adapters).
   - _Depends on: 1.1_
   - _Requirements: 2.1, 4.5, 10.4_
 
-- [ ] 1.4 Implement `bootstrap/settings.py`: load `.env` then environment with environment winning, no I/O at import, provider chains parsed from `provider:model` strings per task, Owner timezone required and never defaulted to a geographic zone, bind address rejected unless loopback, secret fields excluded from `repr`. Write unit tests for precedence, missing-value errors, loopback rejection and `repr` safety.
+- [x] 1.4 Implement `bootstrap/settings.py`: load `.env` then environment with environment winning, no I/O at import, provider chains parsed from `provider:model` strings per task, Owner timezone required and never defaulted to a geographic zone, bind address rejected unless loopback, secret fields excluded from `repr`. Write unit tests for precedence, missing-value errors, loopback rejection and `repr` safety.
   - _Depends on: 1.3_
   - _Requirements: 2.1, 4.2, 4.5, 10.2_
 
-- [ ] 1.5 Add the test harness: `tests/conftest.py` with the shared Hypothesis profile (≥100 examples, seed printed on failure) and temp-store fixtures; `pytest.ini` settings registering the `live` marker and excluding it by default; `tests/architecture/test_layers.py` driving import-linter contracts for the five layer rules; `tests/unit/test_no_secrets_tracked.py` scanning tracked files for key patterns.
+- [x] 1.5 Add the test harness: `tests/conftest.py` with the shared Hypothesis profile (≥100 examples, seed printed on failure) and temp-store fixtures; `pytest.ini` settings registering the `live` marker and excluding it by default; `tests/architecture/test_layers.py` driving import-linter contracts for the five layer rules; `tests/unit/test_no_secrets_tracked.py` scanning tracked files for key patterns.
   - _Depends on: 1.2, 1.3_
   - _Requirements: 1.1, 1.6, 2.2, 2.3_
 
-- [ ] 1.6 Implement `tools/verify.py` and the `mellow-verify` entry point: run architecture checks, the offline test suite, then the offline evaluation harness in order, stopping at the first failure and returning a non-zero exit code. Until the harness exists (task 7.6) it reports the eval stage as not yet available rather than passing silently.
+- [x] 1.6 Implement `tools/verify.py` and the `mellow-verify` entry point: run architecture checks, the offline test suite, then the offline evaluation harness in order, stopping at the first failure and returning a non-zero exit code. Until the harness exists (task 7.6) it reports the eval stage as not yet available rather than passing silently.
   - _Depends on: 1.5_
   - _Requirements: 1.1, 1.2, 1.6, 2.2_
 
-- [ ] 1.7 Add `.github/workflows/verify.yml`: on `windows-latest`, Python 3.12 and 3.13, non-editable install from a clean checkout, then `mellow-verify`. No credentials are provided to the workflow.
+- [x] 1.7 Add `.github/workflows/verify.yml`: on `windows-latest`, Python 3.12 and 3.13, non-editable install from a clean checkout, then `mellow-verify`. No credentials are provided to the workflow.
   - _Depends on: 1.6_
   - _Requirements: 1.1, 1.6_
 
-- [ ] 1.8 **CP0 checkpoint.** Run `mellow-verify`; confirm a deliberately added upward import fails the architecture check and then remove it; confirm the secret scan passes; enable the `tests-on-save` and `verify-before-stop` hooks now that their commands exist. Write the journal entry and `docs/evidence/m01-cp0-foundation.md` from real output. Commit `checkpoint(m01): establish project foundation` and push `milestone/m01-brain`.
+- [x] 1.8 **CP0 checkpoint.** Run `mellow-verify`; confirm a deliberately added upward import fails the architecture check and then remove it; confirm the secret scan passes; enable the `tests-on-save` and `verify-before-stop` hooks now that their commands exist. Write the journal entry and `docs/evidence/m01-cp0-foundation.md` from real output. Commit `checkpoint(m01): establish project foundation` and push `milestone/m01-brain`.
   - _Depends on: 1.4, 1.6, 1.7_
   - _Requirements: 1.1, 1.2, 1.6, 2.2, 2.4, 3.2_
 

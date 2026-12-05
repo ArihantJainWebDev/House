@@ -1,0 +1,1 @@
+"""Bootstrap layer: settings and wiring; the only place that names concrete adapters. Dependency rule: interfaces -> application -> domain -> ports; adapters implement ports; bootstrap wires adapters; shared imports nothing from the project."""
