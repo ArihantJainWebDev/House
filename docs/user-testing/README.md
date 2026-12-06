@@ -100,6 +100,7 @@ A single line is enough. A bare "all pass" is accepted only when the guide has n
 | [m01-cp4-reasoning](m01-cp4-reasoning.md) | User-verified, committed | Accept |
 | [m01-cp5-terminals](m01-cp5-terminals.md) | User-verified, committed | Accept with limits |
 | [m01-cp6-evaluation](m01-cp6-evaluation.md) | Agent-verified, uncommitted | Pending Owner review |
+| [m01-cp7-properties](m01-cp7-properties.md) | Agent-verified, committed automatically under Decision 0010 | Final m01 review deferred to CP8 |
 
 ## CP5 repeated-message recovery note
 

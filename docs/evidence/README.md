@@ -66,6 +66,7 @@ What this checkpoint demonstrates. What it does **not** demonstrate. Not an acce
 | [m01-cp4-reasoning](m01-cp4-reasoning.md) | 2026-12-06 | `checkpoint(m01): implement single reasoning loop with tool calling` | Owner accepted; one reasoning path, unavailable distinction, structured Trace emphasis E |
 | [m01-cp5-terminals](m01-cp5-terminals.md) | 2026-12-06 | `checkpoint(m01): add chat and trace terminals` | Owner accepted process/wiring; real chat-quality review deferred to CP8 |
 | [m01-cp6-evaluation](m01-cp6-evaluation.md) | 2026-12-08 | pending | Agent-verified; offline evaluation PASS; no Owner acceptance claim; final m01 review deferred to CP8 |
+| [m01-cp7-properties](m01-cp7-properties.md) | 2026-12-06 | pending | Agent-verified; 13 properties passed at 100 examples each; no Owner acceptance claim; final m01 review deferred to CP8 |
 
 ## CP5 repeated-message recovery note
 

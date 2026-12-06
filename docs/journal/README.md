@@ -607,3 +607,40 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 **Known limitations:** Evaluation is mock/local and uses fictional scenarios with scripted provider fakes. It proves the gate and deterministic offline behavior, not live provider quality. The working tree contains pre-existing unstaged CP6 implementation and task-metadata changes; this session did not edit or stage them. No `.env` contents were accessed.
 
 **Commit:** none. No push. HEAD before documentation was `c6b77ed` on `milestone/m01-brain`. Final m01 review is deferred to CP8.
+
+## 2026-12-06 — CP7 task 8.14 — Correctness properties
+
+**Session goal:** Run all 13 m01 correctness properties with real Hypothesis example counts, run the full offline gate, record CP7 evidence, and commit/push automatically under Decision 0010.
+
+**Tasks attempted:** 8.14 only. Tasks 8.1–8.13 were already present in the working tree. The task files and task metadata were not edited by this session.
+
+**What was built:**
+
+- `docs/evidence/m01-cp7-properties.md` records each property command, exact Hypothesis counts, the combined run, strict gate, full suite, matrix skips, limitations and the absence of an Owner acceptance claim.
+- `docs/user-testing/m01-cp7-properties.md` is a short review-only guide. It asks only whether the Owner wants a property explained; it does not repeat commands or fill in an answer or verdict.
+- `docs/journal/README.md` and the evidence/user-testing indexes were updated for CP7.
+- The 13 property files already present in `tests/property/` were included in the checkpoint commit. No runtime source, `.env`, references or task metadata was changed by this checkpoint run.
+
+**Tests run:**
+
+| Command | Result |
+| --- | --- |
+| The 13 property files run individually with `--hypothesis-show-statistics` | `13 passed`; every file reported `100 passing, 0 failing`; invalid-generation counts were recorded in the evidence file |
+| Combined 13-file property command with `--hypothesis-show-statistics` | exit `0`; `13 passed`; every property reached `100` passing examples |
+| `.\\.venv\\Scripts\\mellow-verify.exe --strict` | exit `0`; architecture, tests and evaluation PASS |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q` | `1452 passed, 2 skipped, 1 warning in 106.03s` |
+| `.\\.venv\\Scripts\\lint-imports.exe` | `Analyzed 60 files, 164 dependencies; 6 kept, 0 broken` |
+| External Python 3.12 check | skipped; installed but `pytest` is unavailable |
+| External Python 3.13 check | skipped; installed but `pytest` is unavailable |
+
+**Evaluation:** The strict offline report card passed all eight groups at `1.000` baselines. Overall score was `1.000`, verdict `PASS`; exact report output is in the evidence record. The run is mock/local, uses fictional scenarios and scripted providers, and reports no token measurements.
+
+**Bugs found:** No product or property failure. No counterexample or Hypothesis failure seed was produced. The full suite retains one existing `StarletteDeprecationWarning` from the Starlette test client. External Python 3.12/3.13 matrix runs were skipped because dependency-complete environments were unavailable; no packages were installed.
+
+**Decisions:** Decision [0010](../decisions/0010-defer-final-chat-review-to-m01-end.md) was followed. CP7 was agent-run without an intermediate Owner command repetition or acceptance claim. Final real Chat/Trace review remains deferred to CP8.
+
+**Assumptions still unverified:** Hosted-provider behavior, local-model behavior, live routing accuracy, production latency/token usage, and the Python 3.12/3.13 results remain unverified. GitHub Actions was not run in this task.
+
+**Known limitations:** CP7 proves generated offline invariants and the local deterministic gate, not live model quality or milestone acceptance. The Owner may request an explanation of any property through the review guide.
+
+**Commit:** recorded in the CP7 evidence and guide after commit. Pushed: yes.
