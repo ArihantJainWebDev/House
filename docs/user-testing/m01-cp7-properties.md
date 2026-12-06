@@ -1,7 +1,7 @@
 # m01 CP7 — correctness properties: review-only guide
 
 - **Status:** Agent-verified, committed and pushed automatically under Decision 0010; final m01 review deferred to CP8
-- **Commit:** recorded after checkpoint commit
+- **Commit:** `ea276274a4f1afba09c66746b620ea86a9cdb785` (`checkpoint(m01): verify m01 correctness properties`); pushed to `origin/milestone/m01-brain`
 - **Time needed:** about 2 minutes
 - **You need:** this guide and the CP7 evidence record; no command or key is required
 

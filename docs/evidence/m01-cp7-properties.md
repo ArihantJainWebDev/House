@@ -2,7 +2,8 @@
 
 - **Date:** 2026-12-06
 - **Status:** Agent-verified, committed and pushed automatically under Decision 0010; final m01 review deferred to CP8
-- **Commit:** recorded after checkpoint commit
+- **Commit:** `ea276274a4f1afba09c66746b620ea86a9cdb785` (`checkpoint(m01): verify m01 correctness properties`)
+- **Remote head at checkpoint:** `ea276274a4f1afba09c66746b620ea86a9cdb785` on `origin/milestone/m01-brain`
 - **Machine:** Windows, project `.venv`, Python 3.14.7
 - **Branch:** `milestone/m01-brain`
 - **Requirements covered:** 1.1, 1.2, 3.2, 4.4–4.6, 5.4, 6.1–6.6, 7.2–7.4, 8.2, 8.5, 8.7, 9.2–9.5, 10.4

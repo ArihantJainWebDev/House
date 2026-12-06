@@ -643,4 +643,4 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 
 **Known limitations:** CP7 proves generated offline invariants and the local deterministic gate, not live model quality or milestone acceptance. The Owner may request an explanation of any property through the review guide.
 
-**Commit:** recorded in the CP7 evidence and guide after commit. Pushed: yes.
+**Commit:** `ea276274a4f1afba09c66746b620ea86a9cdb785` on `milestone/m01-brain`; pushed: yes. Remote head matched at checkpoint time.
