@@ -61,3 +61,4 @@ What this makes easy, what it makes hard, what it rules out, and what must chang
 | 0006 | The oldest supported Python runs only in CI; tests assert invariants, not version-specific exception types | 2026-12-05 | accepted |
 | 0007 | The trace records the shape of a request, not the conversation text | 2026-12-05 | accepted |
 | 0008 | The Trace Store port lives in `domain/trace`, not in `ports` | 2026-12-05 | accepted |
+| 0010 | Defer final Chat quality review until real provider qualification | 2026-12-06 | accepted |

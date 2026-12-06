@@ -212,33 +212,33 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
   - _Depends on: 5.5_
   - _Requirements: 8.3, 8.4, 8.5_
 
-- [x] 5.7 **CP4 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp4-reasoning.md`. Commit `checkpoint(m01): implement single reasoning loop with tool calling` and push.
+- [ ] 5.7 **CP4 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp4-reasoning.md`. Commit `checkpoint(m01): implement single reasoning loop with tool calling` and push.
   - _Depends on: 5.6_
   - _Requirements: 1.1, 1.2, 3.2_
 
 ### 6. Core API and terminal interfaces (CP5)
 
-- [ ] 6.1 Implement `interfaces/api/`: a Starlette application bound to loopback only, authenticated by a per-launch token written to a user-only file, exposing a streamed chat endpoint, a manifest endpoint, a health endpoint, a trace replay endpoint and a live trace WebSocket. A non-loopback bind address is refused at startup.
+- [x] 6.1 Implement `interfaces/api/`: a Starlette application bound to loopback only, authenticated by a per-launch token written to a user-only file, exposing a streamed chat endpoint, a manifest endpoint, a health endpoint, a trace replay endpoint and a live trace WebSocket. A non-loopback bind address is refused at startup.
   - _Depends on: 5.4, 4.6, 3.5_
   - _Requirements: 5.1, 6.5, 7.3, 9.4_
 
-- [ ] 6.2 Implement `interfaces/cli_chat.py`: prompt input, incremental rendering of streamed replies, cancellation returning to an input-ready state, concise typed provider failures that leave the terminal usable, and capability and health output. Rendering only; no business logic.
+- [x] 6.2 Implement `interfaces/cli_chat.py`: prompt input, incremental rendering of streamed replies, cancellation returning to an input-ready state, concise typed provider failures that leave the terminal usable, and capability and health output. Rendering only; no business logic.
   - _Depends on: 6.1_
   - _Requirements: 3.1, 5.2, 5.5, 5.6, 7.3, 9.4_
 
-- [ ] 6.3 Implement `interfaces/cli_trace.py`: subscribe to the live trace WebSocket, render each event kind readably with its sequence and timing, reconnect on drop without losing its place, filter by trace, and show provider failures and fallbacks without keys or raw bodies.
+- [x] 6.3 Implement `interfaces/cli_trace.py`: subscribe to the live trace WebSocket, render each event kind readably with its sequence and timing, reconnect on drop without losing its place, filter by trace, and show provider failures and fallbacks without keys or raw bodies.
   - _Depends on: 6.1_
   - _Requirements: 3.1, 6.4, 6.6_
 
-- [ ] 6.4 Implement `interfaces/launcher.py` and the `mellow` entry point: start one Core Service, then open exactly one Chat terminal and one Trace terminal passing the per-launch token; shut down cleanly; refuse to start a second Core Service against the same store.
+- [x] 6.4 Implement `interfaces/launcher.py` and the `mellow` entry point: start one Core Service, then open exactly one Chat terminal and one Trace terminal passing the per-launch token; shut down cleanly; refuse to start a second Core Service against the same store.
   - _Depends on: 6.2, 6.3_
   - _Requirements: 6.3_
 
-- [ ] 6.5 Write `tests/integration/test_interfaces.py`: streamed response delivery, live trace delivery to a subscriber, reconnect, cancellation, recovery after a no-provider failure, token rejection of an unauthenticated client, and refusal of a non-loopback bind.
+- [x] 6.5 Write `tests/integration/test_interfaces.py`: streamed response delivery, live trace delivery to a subscriber, reconnect, cancellation, recovery after a no-provider failure, token rejection of an unauthenticated client, and refusal of a non-loopback bind.
   - _Depends on: 6.4_
   - _Requirements: 5.2, 5.5, 5.6, 6.3, 6.4, 6.5_
 
-- [ ] 6.6 **CP5 checkpoint.** Run `mellow-verify`, then manually launch `mellow` and confirm two terminals appear, a reply streams in one while its decision path streams in the other, and cancellation leaves the chat usable. Write the journal entry and `docs/evidence/m01-cp5-terminals.md` including the manual observation. Commit `checkpoint(m01): add chat and trace terminals` and push.
+- [x] 6.6 **CP5 checkpoint.** Run `mellow-verify`, then manually launch `mellow` and confirm two terminals appear, a reply streams in one while its decision path streams in the other, and cancellation leaves the chat usable. Write the journal entry and `docs/evidence/m01-cp5-terminals.md` including the manual observation. Commit `checkpoint(m01): add chat and trace terminals` and push.
   - _Depends on: 6.5_
   - _Requirements: 1.1, 1.2, 3.2, 6.3, 6.4_
 

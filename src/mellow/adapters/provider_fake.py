@@ -9,10 +9,15 @@ How it behaves (the contract suite relies on this)
 * A *script* is a tuple of ``ModelEvent`` replayed verbatim. Every call to
   ``stream()`` consumes the NEXT script, so a multi-round tool conversation
   is several scripts queued in order.
+* A model may be configured with ``repeat_last=True`` for deterministic demo
+  mode. After its queued scripts are consumed, it replays the last script for
+  every subsequent call. The default remains one-shot so test setup mistakes
+  still raise ``ScriptExhausted``.
 * ``stream()`` consumes the script and records the request when it is
   *called*, not when iteration starts. Running out of scripts raises
-  ``ScriptExhausted`` at that call. That is a test-setup bug, not a provider
-  failure, so it is an exception and not an ``ErrorEvent``.
+  ``ScriptExhausted`` at that call unless repeat mode is enabled. That is a
+  test-setup bug, not a provider failure, so it is an exception and not an
+  ``ErrorEvent``.
 * Events are yielded one at a time with ``await asyncio.sleep(0)`` before
   each, so cancellation points exist and consumers interleave.
 * Nothing is added or enforced: a script is replayed exactly, including
@@ -105,10 +110,13 @@ class ScriptedChatModel:
         *,
         provider: ProviderName = "local",
         model: str = "scripted",
+        repeat_last: bool = False,
     ) -> None:
         self._provider: ProviderName = provider
         self._model = model
         self._scripts: deque[Script] = deque(tuple(s) for s in scripts)
+        self._repeat_last = repeat_last
+        self._last_script: Script | None = None
         self._requests: list[ModelRequest] = []
         self.cancelled_streams = 0
         self.completed_streams = 0
@@ -135,12 +143,16 @@ class ScriptedChatModel:
         return len(self._scripts)
 
     def stream(self, request: ModelRequest) -> AsyncIterator[ModelEvent]:
-        if not self._scripts:
+        if self._scripts:
+            script = self._scripts.popleft()
+            self._last_script = script
+        elif self._repeat_last and self._last_script is not None:
+            script = self._last_script
+        else:
             raise ScriptExhausted(
                 f"no script left for call {len(self._requests) + 1} "
                 f"on {self._provider}/{self._model}"
             )
-        script = self._scripts.popleft()
         self._requests.append(copy.deepcopy(request))
         return self._replay(script)
 

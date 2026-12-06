@@ -64,3 +64,8 @@ What this checkpoint demonstrates. What it does **not** demonstrate. Not an acce
 | [m01-cp2-trace](m01-cp2-trace.md) | 2026-12-06 | `checkpoint(m01): add trace persistence, live bus and replay` | Owner accepted; structured diagnostics and input/output/total token counts required |
 | [m01-cp3-capabilities](m01-cp3-capabilities.md) | 2026-12-06 | `checkpoint(m01): add capability manifest and health checks` | Owner accepted; concise normal replies, full structured diagnostics internally |
 | [m01-cp4-reasoning](m01-cp4-reasoning.md) | 2026-12-06 | `checkpoint(m01): implement single reasoning loop with tool calling` | Owner accepted; one reasoning path, unavailable distinction, structured Trace emphasis E |
+| [m01-cp5-terminals](m01-cp5-terminals.md) | 2026-12-06 | `checkpoint(m01): add chat and trace terminals` | Owner accepted process/wiring; real chat-quality review deferred to CP8 |
+
+## CP5 repeated-message recovery note
+
+The CP5 recovery fixed three local-process issues: Chat no longer reuses one `httpx.AsyncClient` across separate event loops, scripted demo wiring repeats its deterministic response for sequential requests, and Trace CLI tracks sequence numbers per trace ID. The 2026-12-08 rerun sent three fictional messages through the real local process path; each produced streamed text and completion, each rendered a distinct trace ID, no provider/internal error appeared, and cleanup passed. Scripted mode is mock/local, not a live provider. Actual Windows terminal rendering remains Owner judgment, and live providers remain unverified.

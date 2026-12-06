@@ -374,3 +374,197 @@ The Owner accepted the recommendation to retain maximum useful structured health
 **Owner verdict:** Accept.
 
 The Owner accepted one reasoning path for every wording, including screen questions, and accepted the distinction between nonexistent, registered-but-unavailable and available capabilities. For the future Trace terminal, the Owner chose E: show all useful structured information while emphasizing errors, fallbacks, tool calls, latency and token usage.
+
+## 2026-12-05 — CP5 (m01 task 6.6) — API and terminal seam gate
+
+**Session goal:** Run the CP5 gate, verify the new API/CLI/launcher seams, record the honest production wiring limitation, and hand the checkpoint to the Owner uncommitted.
+
+**Tasks attempted:** 6.6 only. Tasks 6.1–6.5 were present in the uncommitted working tree before this session. No CP6 or task 7.1 work was started.
+
+**What was built:**
+
+- `docs/user-testing/m01-cp5-terminals.md` — first hands-on CP5 guide, explicitly describing the tested seam and the missing real Core Service/client wiring. It asks the Owner about stream/trace clarity, the usefulness of two terminals, and structured trace emphasis. The answer and verdict tables are empty.
+- `docs/evidence/m01-cp5-terminals.md` — exact CP5 commands, results, matrix status, security checks, architecture probes, manual observation, and limitations. It labels results local or mock and leaves Owner answers empty.
+- This journal entry and the CP5 rows in the user-testing and evidence indexes.
+
+The implementation itself was not changed by task 6.6. The existing CP5 source and tests remain uncommitted. The temporary architecture probes were removed after each negative check.
+
+**Tests run:**
+
+| Command | Result |
+| --- | --- |
+| `& '.\\.venv\\Scripts\\mellow-verify.exe'` | local: exit 0; architecture `6 kept, 0 broken`; `1386 passed, 2 skipped`; evaluation NOT AVAILABLE |
+| `& '.\\.venv\\Scripts\\mellow-verify.exe' --strict` | local: exit 1 only because evaluation is unavailable; architecture and tests passed (`1386 passed, 2 skipped`) |
+| `& '.\\.venv\\Scripts\\python.exe' -m pytest -q` | local/mock: `1386 passed, 2 skipped` |
+| CP5 focused tests, three runs | local/mock: `40 passed` each run |
+| `$env:PYTHONIOENCODING='cp1252'; & '.\\.venv\\Scripts\\python.exe' -m pytest -q` | local/mock: `1386 passed, 2 skipped` |
+| CP5 focused tests under `mellow312` | local/mock: `40 passed` |
+| CP5 focused tests under `mellow313` | local/mock: `40 passed` |
+| `& '.\\.venv\\Scripts\\lint-imports.exe'` | local: `6 kept, 0 broken` after cleanup |
+| Interface-to-domain temporary probe | local: exit 1; Rule 1a broken as intended; removed |
+| Application-to-adapter temporary probe | local: exit 1; Rule 3 broken as intended; removed |
+| `tests/unit/test_no_secrets_tracked.py` | local: `20 passed` |
+| Eight-pattern scan | local: `160` files, `8` patterns, `0` hits |
+| Guard cases | local: fake key exit 2, `.env` path exit 2, ordinary source exit 0 |
+| CP5 launcher ordering smoke | local/mock: `1 passed, 6 deselected` |
+| Safe user-facing commands | local: `mellow --help` exit 0; `mellow-trace` exit 0 with `Trace client is not configured; use the Mellow launcher.` |
+
+**Evaluation:** NOT AVAILABLE. The Evaluation Harness is not built until task group 7. Strict mode fails only for that unavailable stage. No score, baseline, or report card was produced.
+
+**Bugs found:** No CP5 test or product failure. The manual smoke confirmed a known wiring gap rather than a defect in the tested seam: `mellow.bootstrap.wiring:app` is absent and `cli_chat.main` defers concrete client wiring. A real two-terminal conversation therefore was not run or claimed. The existing Starlette/httpx deprecation warning appeared in the tests.
+
+**Decisions:** No new Decision Record was needed. Decision 0003 keeps CP5 uncommitted until Owner review. Decision 0005 requires an observable guide here, but also requires the guide to say plainly when the user-facing flow is not connected. Decision 0007 keeps ordinary prompt/reply text out of the main trace.
+
+**Assumptions still unverified:** The intended production Core Service bootstrap and authenticated terminal clients still need to be connected. No live provider behavior, hosted routing quality, or CI result for this uncommitted tree was observed.
+
+**Known limitations:** CP5 demonstrates tested local/mock API, rendering, authentication, trace, cancellation, and launcher ordering seams, not a real two-terminal conversation. Evaluation is unavailable. Full suites were not run under Python 3.12/3.13; only the focused CP5 suite was run there. CP5 remains agent-verified/uncommitted and awaits the Owner's review.
+
+**Commit:** none; pending Owner test. HEAD is `ac8992e` on `milestone/m01-brain`. Pushed: no.
+
+## 2026-12-05 — CP5 task 6.6 re-run — Recover Core Service wiring and re-gate terminals
+
+**Session goal:** Re-run the CP5 checkpoint after wiring recovery, verify the real local scripted Core Service path, and leave the checkpoint agent-verified and uncommitted for Owner review.
+
+**Tasks attempted:** 6.6. Tasks 6.1–6.5 and the recovery changes were already present in the working tree. This session did not edit `tasks.md` or `tasks.meta.json`.
+
+**What was built:** The recovery state now includes `src/mellow/bootstrap/wiring.py`, the authenticated API, Chat and Trace clients, launcher readiness/order/lock behavior, focused tests, and CP5 documentation. This session updated `docs/user-testing/m01-cp5-terminals.md`, `docs/evidence/m01-cp5-terminals.md`, `docs/evidence/README.md`, and this journal. No source implementation change was needed during the gate. The guide now states that scripted local API chat and trace replay are genuinely available, while Windows terminal spawning and live providers remain unverified.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `.\\.venv\\Scripts\\mellow-verify.exe` | local | exit 0; architecture PASS with 6 kept/0 broken; tests `1390 passed, 2 skipped, 1 warning in 10.82s`; evaluation NOT AVAILABLE |
+| `.\\.venv\\Scripts\\mellow-verify.exe --strict` | local | exit 1; architecture and tests PASS with `1390 passed, 2 skipped, 1 warning in 12.33s`; strict failed only because evaluation is unavailable |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q` | local | `1390 passed, 2 skipped, 1 warning in 15.02s` |
+| `.\\.venv\\Scripts\\lint-imports.exe` | local | `54 files, 132 dependencies; 6 kept, 0 broken` after probe cleanup |
+| `.\\.venv\\Scripts\\python.exe -m pytest tests\\unit\\test_no_secrets_tracked.py -q` | local | `20 passed in 0.47s` |
+| CP5 focused suite, Python 3.12 external environment, three runs | local/mock | `44 passed` each run; `4.57s`, `2.08s`, `1.74s`; one Starlette deprecation warning each |
+| CP5 focused suite, Python 3.13 external environment, three runs | local/mock | `44 passed` each run; `4.24s`, `1.70s`, `1.94s`; one Starlette deprecation warning each |
+| Authenticated scripted Core Service ASGI smoke | mock/local | `/health` 200, `/manifest` 200, `/chat` 200; NDJSON kinds `text.delta`, `completed`; replay returned `input.received`, `context.assembled`, `reply.delta`, `model.call`, `reply.completed`; same trace id confirmed |
+| Production no-provider and launcher fake probe | local | `no_chat_provider`; no store created; launch order `core`, `ready`, `mellow.interfaces.cli_chat`, `mellow.interfaces.cli_trace`; second launch `already_running` |
+| Interfaces-to-domain architecture probe, delete, clean rerun | local | expected Rule 1a failure, then clean `6 kept, 0 broken` |
+| Application-to-adapters architecture probe, delete, clean rerun | local | expected Rule 3 failure, then clean `6 kept, 0 broken` |
+| `git check-ignore -v .env` | local | `.gitignore:2:.env .env` |
+
+**Evaluation:** Not available. The harness is not built until tasks 7.1–7.6. Strict verification fails only for this unavailable stage; no evaluation score or baseline is claimed.
+
+**Bugs found:** No product or test failure. The existing `StarletteDeprecationWarning` appeared in each relevant run. The attempted `scripts/guard.py --help` invocation reads stdin by design and was interrupted; the secret test and `.env` ignore check passed. No property test ran, so there is no seed or counterexample.
+
+**Decisions:** No new decision record. The existing CP5 WebSocket client decision (0009) remains applicable. The Owner's commit/push rule remains in force. Actual Windows terminal creation is not claimed from fake opener tests.
+
+**Assumptions still unverified:** GitHub Actions on `windows-latest` was audited but not run in this session. Hosted provider behavior, live model routing, and live token/latency measurements are unverified. The scripted result is mock/local only.
+
+**Known limitations:** The scripted response is `[mock scripted reply]`; no model is called. The replay proves same-trace identity and structured event kinds, but this session used replay rather than a headless real Windows Trace terminal. Screen observation remains registered but unavailable. Evaluation, durable memory, vision, Dashboard, avatar, voice and external actions remain outside CP5. The working tree remains uncommitted and includes pre-existing task metadata changes that this session did not edit.
+
+**Commit:** none. HEAD is `ac8992e` on `milestone/m01-brain`. Pushed: no. Status: agent-verified/uncommitted, pending Owner review.
+
+## 2026-12-05 — CP5 task 6.6 rerun — Production wiring recovery checkpoint
+
+**Session goal:** Re-run CP5 task 6.6 after task 6.4 production wiring recovery, using real local Core Service, Chat CLI and Trace CLI processes without committing or pushing.
+
+**Tasks attempted:** 6.6 rerun. Existing task metadata and task text were not edited.
+
+**What was built:** No runtime changes in this rerun. The working tree already contains the recovered `src/mellow/bootstrap/wiring.py`, API, Chat/Trace CLIs, launcher, real subprocess smoke and focused tests. Updated `docs/evidence/m01-cp5-terminals.md`, `docs/user-testing/m01-cp5-terminals.md`, this journal, and the two checkpoint index READMEs. The user guide now states that the real scripted local process path is Core Service → Chat CLI + Trace CLI, while scripted output is mock/local rather than a live model.
+
+**Tests run:**
+
+| Command | Result |
+| --- | --- |
+| `.\\.venv\\Scripts\\mellow-verify.exe` | **local:** exit 0; 6 architecture contracts kept, 0 broken; `1392 passed, 2 skipped, 1 warning in 16.86s`; evaluation NOT AVAILABLE |
+| `.\\.venv\\Scripts\\mellow-verify.exe --strict` | **local:** exit 1; architecture and tests passed; strict failure only because evaluation is unavailable until task 7.6 |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q` | **local:** `1392 passed, 2 skipped, 1 warning in 17.91s` |
+| `.\\.venv\\Scripts\\lint-imports.exe` | **local:** `54 files, 132 dependencies; 6 kept, 0 broken` |
+| CP5 focused suite, project Python 3.14.7, three runs | **local:** `44 passed` each; `1.29s`, `1.26s`, `1.55s`; one Starlette deprecation warning each |
+| CP5 focused suite, external Python 3.12.10 | **local:** `44 passed in 1.89s`, one Starlette deprecation warning |
+| CP5 focused suite, external Python 3.13.17 | **local:** `44 passed in 1.38s`, one Starlette deprecation warning |
+| `tests/integration/test_real_process_smoke.py`, Python 3.14.7 | **mock/local:** `2 passed in 4.68s` |
+| `tests/integration/test_real_process_smoke.py`, Python 3.12.10 | **mock/local:** `2 passed in 5.88s` |
+| `tests/integration/test_real_process_smoke.py`, Python 3.13.17 | **mock/local:** `2 passed in 4.76s` |
+| Temporary `interfaces -> domain` and `application -> adapters` probes | **local:** expected import-linter failure; Rule 1a and Rule 3 broken; after deletion `6 kept, 0 broken`; probes cleaned |
+| `tests/unit/test_no_secrets_tracked.py -q` | **local:** `20 passed in 0.38s` |
+| `git check-ignore -v .env` | **local:** `.gitignore:2:.env .env` |
+| Guard fake-secret, `.env` path, ordinary documentation, read-only `hauntproof` cases | **local:** exits `2`, `2`, `0`, `2` respectively |
+
+**Evaluation:** Not run. `mellow-verify` reports evaluation NOT AVAILABLE because the evaluation harness is not built yet (m01 task 7.6). Strict verification fails only for that unavailable stage.
+
+**Bugs found:** None in this rerun. The subprocess smoke confirmed the same trace id in Chat and Trace, child-process cleanup, no remaining store locks/artifacts, and safe production no-provider failure. One existing `StarletteDeprecationWarning` remains. No `.env` contents were accessed or printed, no provider key was used, and no network/live provider was used.
+
+**Decisions:** No new Decision Record. CP5 documentation now makes the local scripted process claim explicit and keeps the visible Windows terminal-rendering claim unverified. Owner hands-on review is directed to Chat clarity, Trace usefulness, cancellation and the two-terminal arrangement.
+
+**Assumptions still unverified:** Visible Windows terminal rendering, live provider behavior, real model routing, GitHub CI execution in this rerun, and evaluation scoring.
+
+**Known limitations:** Scripted output is mock/local, not a live model. Live provider behavior remains unverified. The evaluation harness is unavailable. Screen observation remains a registered unavailable stub. Owner answers and the checkpoint verdict are empty. The working tree remains uncommitted and unpushed.
+
+**Commit:** none. HEAD is `ac8992e` on `milestone/m01-brain`. Pushed: no.
+
+## 2026-12-05 — CP5 recovery — restore the one-command scripted demo
+
+**Session goal:** Recover the visible local vertical slice without modifying Mellow, Mellow-Gyrlick or hauntproof, and without committing or pushing.
+
+**Tasks attempted:** CP5 task 6.4 recovery and its focused verification. `tasks.md` and `tasks.meta.json` were not edited.
+
+**What was built:** `src/mellow/interfaces/launcher.py` now supports `--demo`, selects an ephemeral loopback port, uses a temporary store, forwards Core output with a `[core]` prefix, reports actionable startup failures, cleans child processes and demo artifacts, and opens Windows terminals directly with `CREATE_NEW_CONSOLE` instead of `cmd.exe start`. `src/mellow/bootstrap/wiring.py` supplies a deterministic labelled scripted response. Chat and Trace startup status identifies scripted demo mode. The CP5 Owner guide now contains only the real one-command user test.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `\.\.venv\Scripts\python.exe -m pytest tests/integration/test_wiring.py tests/integration/test_real_process_smoke.py -q` | local/mock | `6 passed, 1 warning` |
+| `\.\.venv\Scripts\mellow.exe --demo` with EOF | local/mock | exit 0; Core readiness and `[core]` forwarding observed; Chat and Trace launch path invoked; cleanup completed |
+| `python -m compileall -q src/mellow` | local | passed |
+
+The initial focused test run exposed two expected stale assertions: the old mock response label and the old stdout-only production error. Both tests were updated to the new scripted response and safe stderr error contract.
+
+**Evaluation:** not run. The m01 evaluation harness remains unavailable until its later task group.
+
+**Bugs found:** The launcher previously discarded all Core stdout/stderr, returned exit 0 for some startup failures, used `cmd.exe start` quoting, defaulted the scripted response to an unhelpful mock label, and left the user guide focused on agent/API checks. These were corrected. No real provider, key, `.env` contents, network call or live model was used.
+
+**Assumptions still unverified:** The Owner must judge actual visible Windows terminal rendering, typing into Chat after the launcher opens it, trace readability, and Ctrl+C/close behavior in the visible arrangement. External Python 3.12 and 3.13 recovery smoke was not run in this session.
+
+**Known limitations:** The scripted provider is mock/local and supports the deterministic demo request path, not live model quality. CP5 remains agent-verified and is not accepted.
+
+**Commit:** none. Pushed: no.
+
+## 2026-12-08 — CP5 task 6.6 rerun — repeated-message recovery verified
+
+**Session goal:** Re-run CP5 task 6.6 after the repeated-message recovery without committing or pushing.
+
+**Tasks attempted:** CP5 task 6.6 only. No task metadata was edited.
+
+**What was built:** No new runtime changes in this rerun. The existing recovery was verified: persistent Chat event-loop/client lifecycle, repeat-last scripted demo responses, per-trace Trace sequence tracking, and safe separation of internal client failures from provider-unavailable failures. The user guide now contains one real user command and observable behavior only.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `.\\.venv\\Scripts\\mellow-verify.exe` | local | exit 0; architecture PASS; `1394 passed, 2 skipped, 1 warning in 24.78s`; evaluation NOT AVAILABLE |
+| `.\\.venv\\Scripts\\mellow-verify.exe --strict` | local | exit 1; architecture/tests PASS; strict failure only because evaluation is unavailable |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q` | local | `1394 passed, 2 skipped, 1 warning in 27.28s` |
+| `.\\.venv\\Scripts\\lint-imports.exe` | local | `54 files, 132 dependencies; 6 kept, 0 broken` |
+| CP5 focused suite, project Python 3.14.7, three runs | local | `45 passed` each run; `1.85s`, `2.10s`, `1.91s` |
+| CP5 focused suite, external Python 3.12.10 | local | `45 passed, 1 warning in 1.98s` |
+| CP5 focused suite, external Python 3.13.17 | local | `45 passed, 1 warning in 1.94s` |
+| Real-process smoke, project Python 3.14.7 | mock/local | `2 passed in 7.31s` |
+| Real-process smoke, external Python 3.12.10 | mock/local | `2 passed in 7.49s` |
+| Real-process smoke, external Python 3.13.17 | mock/local | `2 passed in 7.12s` |
+| `.\\.venv\\Scripts\\mellow.exe --demo` with EOF | mock/local | exit 0; Core readiness and terminal launch path observed |
+| Architecture probes, then clean lint | local | expected Rule 1a/Rule 3 failure; after cleanup `6 kept, 0 broken` |
+| Secret scan, `.env` ignore and guard cases | local | `20 passed`; `.env` ignored; guard exits `2,2,0,2` for fake secret, `.env`, ordinary text, reference path |
+
+**Evaluation:** Not run. `mellow-verify` reports evaluation NOT AVAILABLE because m01 task 7.6 is not built. Strict verification fails only at that unavailable stage.
+
+**Bugs found:** The repeated-message defect's root cause was confirmed from the prior recovery: one `httpx.AsyncClient` was reused across separate `asyncio.run` event loops, the scripted provider had one queued response, and Trace CLI used a global sequence cursor. The fix keeps requests on one event loop, repeats the deterministic scripted response, and tracks sequence numbers per trace ID. The rerun's three-message smoke found no regression: every message produced streamed text and completion, each trace ID was distinct and rendered, and no provider/internal error appeared.
+
+**Decisions:** No new Decision Record. Evidence states that scripted mode is mock/local, actual Windows terminal rendering remains Owner judgment, and live providers are unverified.
+
+**Assumptions still unverified:** Visible Windows terminal rendering, user typing/cancellation feel, live provider behavior, real model routing, evaluation scoring and GitHub CI.
+
+**Known limitations:** The evaluation harness is not built. Screen observation remains unavailable. The smoke is a real local process path with scripted provider behavior, not live-provider qualification. Owner answers and the CP5 verdict remain empty.
+
+**Commit:** none. Pushed: no.
+
+## 2026-12-06 ? CP5 user review ? Local two-terminal flow accepted
+
+**Owner verdict:** Accept with limits.
+
+Chat opened, Trace opened, multiple messages worked, the expected structured events appeared, cancellation was usable and the two-terminal arrangement was fine. Chat clarity and Trace usefulness were not assessable because CP5 uses a scripted mock/local provider. Decision 0010 records the Owner's direction to continue CP6?CP8 automatically and perform the final real Chat review at the end of m01 after live provider qualification.

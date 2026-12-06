@@ -220,3 +220,12 @@ def test_determinism_same_script_twice() -> None:
     assert _run(ScriptedChatModel([script])) == _run(ScriptedChatModel([script]))
     twice = ScriptedChatModel([script, script])
     assert _run(twice) == _run(twice)
+
+
+def test_repeat_last_replays_script_for_later_requests() -> None:
+    model = ScriptedChatModel([text_reply("demo")], repeat_last=True)
+    assert _run(model) == [TextDelta("demo"), Completed("stop")]
+    assert _run(model) == [TextDelta("demo"), Completed("stop")]
+    assert _run(model) == [TextDelta("demo"), Completed("stop")]
+    assert len(model.requests) == 3
+    assert model.remaining_scripts == 0

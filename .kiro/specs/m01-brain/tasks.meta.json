@@ -465,6 +465,148 @@
         "executionId": "720c19f7-6e80-4ffd-8c1a-9b08d4697e48",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1796474239699
+      },
+      {
+        "executionId": "dbdcd45d-2c19-491b-a905-ebe6558a2139",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796476810906
+      },
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796477532033
+      }
+    ],
+    "6.1 Implement `interfaces/api/`: a Starlette application bound to loopback only, authenticated by a per-launch token written to a user-only file, exposing a streamed chat endpoint, a manifest endpoint, a health endpoint, a trace replay endpoint and a live trace WebSocket. A non-loopback bind address is refused at startup.": [
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796477532286
+      },
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796477835782
+      }
+    ],
+    "6.2 Implement `interfaces/cli_chat.py`: prompt input, incremental rendering of streamed replies, cancellation returning to an input-ready state, concise typed provider failures that leave the terminal usable, and capability and health output. Rendering only; no business logic.": [
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796477843237
+      },
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796478204839
+      }
+    ],
+    "6.3 Implement `interfaces/cli_trace.py`: subscribe to the live trace WebSocket, render each event kind readably with its sequence and timing, reconnect on drop without losing its place, filter by trace, and show provider failures and fallbacks without keys or raw bodies.": [
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796477851460
+      },
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796478223731
+      }
+    ],
+    "6.4 Implement `interfaces/launcher.py` and the `mellow` entry point: start one Core Service, then open exactly one Chat terminal and one Trace terminal passing the per-launch token; shut down cleanly; refuse to start a second Core Service against the same store.": [
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796478247200
+      },
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796478451577
+      },
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796479034347
+      },
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796479579025
+      },
+      {
+        "executionId": "e60034bc-08e2-4294-b909-bd3984192bd1",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796484457105
+      },
+      {
+        "executionId": "e60034bc-08e2-4294-b909-bd3984192bd1",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796485487819
+      },
+      {
+        "executionId": "4783be44-ba2d-4d37-a53e-7591554d6c77",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796494150638
+      },
+      {
+        "executionId": "4783be44-ba2d-4d37-a53e-7591554d6c77",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796494609293
+      },
+      {
+        "executionId": "09311ce9-f494-45e4-bdde-a9ca039e3a08",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796495214985
+      },
+      {
+        "executionId": "09311ce9-f494-45e4-bdde-a9ca039e3a08",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796495822994
+      }
+    ],
+    "6.5 Write `tests/integration/test_interfaces.py`: streamed response delivery, live trace delivery to a subscriber, reconnect, cancellation, recovery after a no-provider failure, token rejection of an unauthenticated client, and refusal of a non-loopback bind.": [
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796478459309
+      },
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796478696661
+      }
+    ],
+    "6.6 **CP5 checkpoint.** Run `mellow-verify`, then manually launch `mellow` and confirm two terminals appear, a reply streams in one while its decision path streams in the other, and cancellation leaves the chat usable. Write the journal entry and `docs/evidence/m01-cp5-terminals.md` including the manual observation. Commit `checkpoint(m01): add chat and trace terminals` and push.": [
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796478705442
+      },
+      {
+        "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796481253954
+      },
+      {
+        "executionId": "e60034bc-08e2-4294-b909-bd3984192bd1",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796485495889
+      },
+      {
+        "executionId": "e60034bc-08e2-4294-b909-bd3984192bd1",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796485827664
+      },
+      {
+        "executionId": "09311ce9-f494-45e4-bdde-a9ca039e3a08",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796495843855
+      },
+      {
+        "executionId": "09311ce9-f494-45e4-bdde-a9ca039e3a08",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796496216395
       }
     ]
   }

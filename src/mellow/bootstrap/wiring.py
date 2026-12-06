@@ -1,0 +1,213 @@
+"""Explicit construction of the Mellow Core Service.
+
+This module contains no import-time configuration or I/O.  ``build_core`` is
+used by tests and development callers with injected settings; the ASGI factory
+loads process settings only when Uvicorn calls it.
+"""
+from __future__ import annotations
+
+import os
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from mellow.adapters.http_model import HttpChatModel, default_base_url
+from mellow.adapters.provider_fake import ScriptedChatModel, text_reply
+from mellow.adapters.sqlite_trace_store import SqliteTraceStore
+from mellow.adapters.system_clock import SystemClock
+from mellow.application.context_assembler import ContextAssembler
+from mellow.application.queries import QueryContext, get_capability_manifest, get_health_report
+from mellow.application.reasoning_loop import ReasoningLoop
+from mellow.domain.health.monitor import HealthMonitor
+from mellow.domain.providers.layer import ProviderLayer
+from mellow.domain.self_model.manifest import CapabilityManifest, build_manifest
+from mellow.domain.time_context import TimeContextProvider
+from mellow.domain.tooling.registry import ToolRegistry
+from mellow.domain.trace.bus import TraceBus
+from mellow.domain.trace.emitter import ContextTraceRecorder, TraceEmitter
+from mellow.domain.trace.redaction import Redactor
+from mellow.features.capability_status import register as register_capability_status
+from mellow.features.screen_stub import register as register_screen_stub
+from mellow.interfaces.api.app import create_app as create_api_app
+from mellow.ports.chat_model import ModelRef, ModelTask
+from mellow.ports.health import HealthCheck, HealthStatus
+from mellow.shared.errors import ConfigurationError, MellowError
+from mellow.shared.types import Err, Ok, Result
+from mellow.bootstrap.settings import Settings
+
+
+class _ProviderHealth:
+    def __init__(self, name: str, available: bool) -> None:
+        self.name = name
+        self._available = available
+
+    async def check(self) -> HealthStatus:
+        return HealthStatus.available(self.name) if self._available else HealthStatus.unavailable(self.name, "not_configured")
+
+
+@dataclass(slots=True)
+class CoreApplication:
+    """All owned Core Service resources and the authenticated ASGI app."""
+
+    app: Any
+    reasoning_loop: ReasoningLoop
+    registry: ToolRegistry
+    health_monitor: HealthMonitor
+    query_context: QueryContext
+    manifest: CapabilityManifest
+    trace_store: SqliteTraceStore
+    trace_bus: TraceBus
+    trace_emitter: TraceEmitter
+    provider: Any
+
+    def close(self) -> None:
+        self.trace_bus.close()
+        self.trace_store.close()
+        close = getattr(self.provider, "aclose", None)
+        # HttpChatModel clients are closed by the process shutdown boundary;
+        # this synchronous method intentionally does not run an event loop.
+        del close
+
+
+def _model_factory(settings: Settings, scripted: ScriptedChatModel | None) -> Callable[[ModelRef], Any | None]:
+    keys = {
+        "groq": settings.groq_api_key,
+        "openrouter": settings.openrouter_api_key,
+        "nvidia": settings.nvidia_api_key,
+    }
+
+    def make(ref: ModelRef) -> Any | None:
+        if scripted is not None:
+            return scripted
+        if ref.provider == "local":
+            if not settings.local_base_url:
+                return None
+            return HttpChatModel(ref.provider, ref.model, settings.local_base_url)
+        key = keys.get(ref.provider)
+        base = default_base_url(ref.provider)
+        if key is None or base is None:
+            return None
+        return HttpChatModel(ref.provider, ref.model, base, key.reveal())
+
+    return make
+
+
+def build_core(
+    settings: Settings,
+    *,
+    store_path: Path,
+    token: str,
+    scripted_provider: ScriptedChatModel | None = None,
+    provider_mode: str = "production",
+    clock: Any | None = None,
+) -> Result[CoreApplication, MellowError]:
+    """Build one real Core Service from injected settings and resources.
+
+    ``provider_mode='scripted'`` is an explicit offline/development mode.  It
+    is never selected by default and never masks missing production providers.
+    """
+    if not isinstance(settings, Settings):
+        return Err(ConfigurationError("settings are invalid", code="settings_invalid"))
+    if not isinstance(token, str) or not token:
+        return Err(ConfigurationError("launch token is invalid", code="token_invalid"))
+    if provider_mode not in {"production", "scripted"}:
+        return Err(ConfigurationError("provider mode is invalid", code="provider_mode_invalid"))
+    if provider_mode == "scripted" and scripted_provider is None:
+        scripted_provider = ScriptedChatModel(
+            [text_reply("[scripted demo] I received your message and traced the request.")],
+            repeat_last=True,
+        )
+    if provider_mode == "production" and not settings.chat_models:
+        return Err(ConfigurationError("no chat provider is configured; set MELLOW_CHAT_MODELS", code="no_chat_provider"))
+    if provider_mode == "scripted" and not settings.chat_models:
+        chat_chain = (ModelRef("local", "scripted"),)
+    else:
+        chat_chain = tuple(ModelRef(ref.provider, ref.model) for ref in settings.chat_models)
+    if not chat_chain:
+        return Err(ConfigurationError("no chat provider is configured; set MELLOW_CHAT_MODELS", code="no_chat_provider"))
+
+    now = clock or SystemClock()
+    registry = ToolRegistry()
+    register_capability_status(registry)
+    register_screen_stub(registry)
+    scripted = scripted_provider if provider_mode == "scripted" else None
+    factory = _model_factory(settings, scripted)
+    keys = {
+        "groq": settings.groq_api_key,
+        "openrouter": settings.openrouter_api_key,
+        "nvidia": settings.nvidia_api_key,
+    }
+    provider_checks: list[HealthCheck] = []
+    for provider in sorted({ref.provider for ref in chat_chain}):
+        available = provider_mode == "scripted" or (
+            provider == "local" and settings.local_base_url is not None
+        ) or (provider != "local" and keys.get(provider) is not None)
+        provider_checks.append(_ProviderHealth(provider, available))
+    tool_checks = [_ToolHealth(registry.get(spec.name)) for spec in registry.specifications()]
+    monitor = HealthMonitor(provider_checks, tool_checks, now)
+    # Health checks are local and deterministic.  A factory is synchronous, so
+    # take the same safe direct observations for the initial manifest.
+    health: dict[str, HealthStatus] = {check.name: (HealthStatus.available(check.name) if check._available else HealthStatus.unavailable(check.name, "not_configured")) for check in provider_checks}  # type: ignore[attr-defined]
+    health.update({check.name: check.tool.health() for check in tool_checks})
+    built_manifest = build_manifest(registry, health, now.now_utc())
+    if isinstance(built_manifest, Err):
+        return Err(built_manifest.error)
+    store = SqliteTraceStore.open(store_path, now)
+    if isinstance(store, Err):
+        return Err(store.error)
+    bus = TraceBus()
+    redactor = Redactor(secret.reveal() for secret in (settings.groq_api_key, settings.openrouter_api_key, settings.nvidia_api_key) if secret is not None)
+    emitter = TraceEmitter(store.value, bus, redactor, now)
+    assembler = ContextAssembler("Mellow is a local-first personal assistant.", 4096)
+    time_context = TimeContextProvider(now, settings.owner_timezone)
+    provider = ProviderLayer(
+        {ModelTask.CHAT: chat_chain, ModelTask.EVALUATION: tuple()}, factory, now, ContextTraceRecorder()
+    )
+    loop = ReasoningLoop(assembler, provider, registry, time_context, trace_emitter=emitter)
+    query = QueryContext(registry, built_manifest.value, health)
+    app = create_api_app(loop, lambda: get_capability_manifest(query), lambda: get_health_report(query), store.value, bus, token)
+    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, bus, emitter, provider))
+
+
+@dataclass(slots=True)
+class _ToolHealth:
+    tool: Any
+
+    @property
+    def name(self) -> str:
+        return self.tool.name
+
+
+def build_application(*args: Any, **kwargs: Any) -> Result[CoreApplication, MellowError]:
+    """Public factory alias used by bootstrap callers and integration tests."""
+    return build_core(*args, **kwargs)
+
+
+def create_app() -> Any:
+    """Uvicorn factory: load environment-only settings and construct the app."""
+    from mellow.bootstrap.settings import load_settings_from_process
+
+    settings_result = load_settings_from_process(None)
+    if isinstance(settings_result, Err):
+        raise RuntimeError("Mellow configuration is invalid")
+    mode = os.environ.get("MELLOW_PROVIDER_MODE", "production").strip().lower()
+    store = Path(os.environ.get("MELLOW_STORE_PATH", str(Path.home() / "AppData" / "Local" / "Mellow" / "store.sqlite3")))
+    token = os.environ.get("MELLOW_LAUNCH_TOKEN", "")
+    result = build_core(settings_result.value, store_path=store, token=token, provider_mode=mode)
+    if isinstance(result, Err):
+        raise RuntimeError(result.error.safe_message)
+    core = result.value
+
+    @asynccontextmanager
+    async def lifespan(_app: Any):
+        try:
+            yield
+        finally:
+            core.close()
+
+    core.app.router.lifespan_context = lifespan
+    return core.app
+
+
+__all__ = ["CoreApplication", "build_application", "build_core", "create_app"]

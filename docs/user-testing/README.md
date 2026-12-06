@@ -98,3 +98,8 @@ A single line is enough. A bare "all pass" is accepted only when the guide has n
 | [m01-cp2-trace](m01-cp2-trace.md) | User-verified, committed | Accept |
 | [m01-cp3-capabilities](m01-cp3-capabilities.md) | User-verified, committed | Accept |
 | [m01-cp4-reasoning](m01-cp4-reasoning.md) | User-verified, committed | Accept |
+| [m01-cp5-terminals](m01-cp5-terminals.md) | User-verified, committed | Accept with limits |
+
+## CP5 repeated-message recovery note
+
+The CP5 guide's one-command scripted demo now supports sequential fictional messages. The recovery keeps Chat requests on one client event loop, repeats the local scripted response, and renders Trace sequence numbers separately for each trace ID. The guide asks the Owner to observe streamed text, completion, a distinct trace ID for each message, and clean shutdown. Scripted mode is mock/local; actual Windows terminal rendering remains Owner judgment, and live providers are unverified.
