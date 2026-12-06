@@ -608,6 +608,102 @@
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1796496216395
       }
+    ],
+    "7.1 Implement `evals/harness/models.py`: `Scenario`, `ScenarioGroup`, scorer protocol, `Baseline`, `EvaluationRun` and group result types. Fictional fixtures only; no Owner data path is reachable from the harness.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796552060443
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796552818217
+      }
+    ],
+    "7.2 Implement `evals/harness/runner.py`: execute each scenario against the Core Service with the scripted fake wired in, isolated configuration and a temporary store, recording per-scenario score, latency and token usage.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796552819662
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796553426240
+      }
+    ],
+    "7.3 Implement `evals/harness/report.py`: render the report card with per-group pass count, score, delta against the previous run, latency, token usage, overall verdict, build identifier and timestamp; persist each run to `evals/runs/` and to the store.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796553427364
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796553777258
+      }
+    ],
+    "7.4 Implement `evals/harness/gate.py`: compare each group against its recorded baseline, fail when any test failed or any group scores below baseline, and name the failing test or group. Baselines change only through an explicit command that records the reason.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796553777635
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796554041506
+      }
+    ],
+    "7.5 Write the m01 scenario set in `evals/scenarios/`: provider fallback, stream completion and truncation, capability-manifest truth, paraphrased tool routing, unavailable screen stub, health-failure isolation, trace completeness and ordering, and trace secret safety. Record initial baselines from the first real run.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796554041928
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796554336542
+      }
+    ],
+    "7.6 Wire the harness into `tools/verify.py` as the final stage so `mellow-verify` runs architecture checks, tests, then evaluation, and returns non-zero on any failure.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796554337036
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796555295512
+      }
+    ],
+    "7.7 Write `tests/unit/test_eval_gate.py`: a passing run reports pass; a deliberately broken scenario and a deliberately lowered score each fail the build and name the regressed group; run persistence and delta computation across two runs.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796555298449
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796555953901
+      }
+    ],
+    "7.8 **CP6 checkpoint.** Run `mellow-verify`; demonstrate the gate by temporarily breaking one scenario, confirming rejection, then restoring it. Write the journal entry and `docs/evidence/m01-cp6-evaluation.md` with the report card pasted verbatim. Commit `checkpoint(m01): add evaluation regression gate` and push.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796555954423
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556649247
+      }
     ]
   }
 }

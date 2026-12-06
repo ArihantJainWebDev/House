@@ -568,3 +568,42 @@ The initial focused test run exposed two expected stale assertions: the old mock
 **Owner verdict:** Accept with limits.
 
 Chat opened, Trace opened, multiple messages worked, the expected structured events appeared, cancellation was usable and the two-terminal arrangement was fine. Chat clarity and Trace usefulness were not assessable because CP5 uses a scripted mock/local provider. Decision 0010 records the Owner's direction to continue CP6?CP8 automatically and perform the final real Chat review at the end of m01 after live provider qualification.
+
+## 2026-12-08 — CP6 task 7.8 — Evaluation regression gate
+
+**Session goal:** Run CP6's real offline evaluation/build gate, prove deliberate regression rejection, and leave the checkpoint uncommitted for the deferred final m01 review.
+
+**Tasks attempted:** 7.8 only. Tasks 7.1–7.7 were already present in the working tree. `tasks.md` and `tasks.meta.json` were not edited by this session.
+
+**What was built:**
+
+- `docs/evidence/m01-cp6-evaluation.md` records the exact gate results, report card, groups, scenarios, baselines, regression proof, matrix status and limitations.
+- `docs/user-testing/m01-cp6-evaluation.md` is a short read-only review guide asking only whether the metrics and regression signal are understandable.
+- The CP6 rows in the evidence and user-testing indexes were added.
+- No runtime source, scenario fixture, task file or task metadata was changed by this checkpoint run.
+
+**Tests run:**
+
+| Command | Result |
+| --- | --- |
+| `.\\.venv\\Scripts\\mellow-verify.exe` | **local:** exit 0; architecture `6 kept, 0 broken`; `1439 passed, 2 skipped, 1 warning in 80.43s`; evaluation PASS |
+| `.\\.venv\\Scripts\\mellow-verify.exe --strict` | **local:** exit 0; architecture, tests and evaluation PASS |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q` | **local:** `1439 passed, 2 skipped, 1 warning` |
+| `.\\.venv\\Scripts\\lint-imports.exe` | **local:** `60 files, 164 dependencies; 6 kept, 0 broken` |
+| `tests/unit/test_eval_gate.py -q`, three runs | **local:** `4 passed` each; `5.55s`, `5.34s`, `4.85s` |
+| `tests/unit/test_no_secrets_tracked.py -q` | **local:** exit 0; no secret-test failures |
+| `scripts/guard.py` ordinary documentation / `.env` path | **local:** exits `0` / `2` |
+| default `run_offline_evaluation()` and `evals/runs` listing | **local:** verdict `pass`; no run files before or after |
+| temporary architecture-probe search | **local:** `ARCHITECTURE_PROBES_REMAINING=0` |
+
+**Evaluation:** Real offline report card, pasted verbatim in the evidence record. All 8 groups passed their `1.000` baselines: capability manifest 1/1, health isolation 2/2, paraphrase routing 10/10, provider fallback 2/2, stream completion 2/2, trace integrity 2/2, trace safety 2/2 and unavailable screen 1/1. Overall score `1.000`, verdict `PASS`. Report latencies are local scripted measurements; token values are unavailable because the fake supplies none.
+
+**Bugs found:** No product failure. The deliberate temporary monkeypatch of `trace-complete-and-ordered` produced a real gate failure: `trace_integrity` fell to `1/2`, score `0.500`, overall score `0.938`, `GATE_VERDICT=fail`, failing test `trace_integrity:trace-complete-and-ordered`, and final shell exit `1`. The monkeypatch was process-local and left no artifact. One existing `StarletteDeprecationWarning` remains. No property-test counterexample exists because CP7 was not run.
+
+**Decisions:** Decisions [0005](../decisions/0005-user-observable-testing-only.md) and [0010](../decisions/0010-defer-final-chat-review-to-m01-end.md) were followed. CP6 gets a short read-only review guide, with no repeated command request. Final real Chat/Trace quality review is deferred to CP8.
+
+**Assumptions still unverified:** System Python 3.12 and 3.13 are installed, but no dependency-complete project environments were available, so those matrix runs were skipped. GitHub Actions and live providers were not run. Real model quality and production latency/token behavior remain unverified.
+
+**Known limitations:** Evaluation is mock/local and uses fictional scenarios with scripted provider fakes. It proves the gate and deterministic offline behavior, not live provider quality. The working tree contains pre-existing unstaged CP6 implementation and task-metadata changes; this session did not edit or stage them. No `.env` contents were accessed.
+
+**Commit:** none. No push. HEAD before documentation was `c6b77ed` on `milestone/m01-brain`. Final m01 review is deferred to CP8.

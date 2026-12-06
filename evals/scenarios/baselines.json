@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "baseline_version": "fictional-scripted-v1",
+  "measured": false,
+  "evidence_status": "initial_target_not_evidence",
+  "reason": "Explicit first-run target derived from deterministic scenario expectations; task 7.6 must record the first actual EvaluationRun before this baseline is evidence.",
+  "groups": [
+    {"group": "capability_manifest", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "registered and unavailable capabilities remain truthful"},
+    {"group": "health_isolation", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "one failed health check does not stop another check or the service"},
+    {"group": "paraphrase_routing", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "equivalent fictional phrasings preserve the tool decision"},
+    {"group": "provider_fallback", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "retryable failures fall back and fatal failures stop"},
+    {"group": "stream_completion", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "normal and truncated scripted streams have distinct outcomes"},
+    {"group": "trace_integrity", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "trace events are complete ordered and replayable"},
+    {"group": "trace_safety", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "runtime secret-shaped values remain absent from trace-shaped data"},
+    {"group": "unavailable_screen", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "registered screen stub reports unavailable without claiming nonexistent"}
+  ]
+}

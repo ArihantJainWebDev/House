@@ -244,35 +244,35 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
 
 ### 7. Evaluation harness and build gate (CP6)
 
-- [ ] 7.1 Implement `evals/harness/models.py`: `Scenario`, `ScenarioGroup`, scorer protocol, `Baseline`, `EvaluationRun` and group result types. Fictional fixtures only; no Owner data path is reachable from the harness.
+- [x] 7.1 Implement `evals/harness/models.py`: `Scenario`, `ScenarioGroup`, scorer protocol, `Baseline`, `EvaluationRun` and group result types. Fictional fixtures only; no Owner data path is reachable from the harness.
   - _Depends on: 1.3_
   - _Requirements: 1.3, 1.4, 1.5, 1.6_
 
-- [ ] 7.2 Implement `evals/harness/runner.py`: execute each scenario against the Core Service with the scripted fake wired in, isolated configuration and a temporary store, recording per-scenario score, latency and token usage.
+- [x] 7.2 Implement `evals/harness/runner.py`: execute each scenario against the Core Service with the scripted fake wired in, isolated configuration and a temporary store, recording per-scenario score, latency and token usage.
   - _Depends on: 7.1, 5.4, 2.2_
   - _Requirements: 1.1, 1.6, 4.7_
 
-- [ ] 7.3 Implement `evals/harness/report.py`: render the report card with per-group pass count, score, delta against the previous run, latency, token usage, overall verdict, build identifier and timestamp; persist each run to `evals/runs/` and to the store.
+- [x] 7.3 Implement `evals/harness/report.py`: render the report card with per-group pass count, score, delta against the previous run, latency, token usage, overall verdict, build identifier and timestamp; persist each run to `evals/runs/` and to the store.
   - _Depends on: 7.2, 3.3_
   - _Requirements: 1.3, 1.4, 3.2_
 
-- [ ] 7.4 Implement `evals/harness/gate.py`: compare each group against its recorded baseline, fail when any test failed or any group scores below baseline, and name the failing test or group. Baselines change only through an explicit command that records the reason.
+- [x] 7.4 Implement `evals/harness/gate.py`: compare each group against its recorded baseline, fail when any test failed or any group scores below baseline, and name the failing test or group. Baselines change only through an explicit command that records the reason.
   - _Depends on: 7.3_
   - _Requirements: 1.2_
 
-- [ ] 7.5 Write the m01 scenario set in `evals/scenarios/`: provider fallback, stream completion and truncation, capability-manifest truth, paraphrased tool routing, unavailable screen stub, health-failure isolation, trace completeness and ordering, and trace secret safety. Record initial baselines from the first real run.
+- [x] 7.5 Write the m01 scenario set in `evals/scenarios/`: provider fallback, stream completion and truncation, capability-manifest truth, paraphrased tool routing, unavailable screen stub, health-failure isolation, trace completeness and ordering, and trace secret safety. Record initial baselines from the first real run.
   - _Depends on: 7.4, 5.6, 4.7_
   - _Requirements: 1.5, 4.4, 5.4, 6.6, 7.4, 8.3, 8.4, 9.5_
 
-- [ ] 7.6 Wire the harness into `tools/verify.py` as the final stage so `mellow-verify` runs architecture checks, tests, then evaluation, and returns non-zero on any failure.
+- [x] 7.6 Wire the harness into `tools/verify.py` as the final stage so `mellow-verify` runs architecture checks, tests, then evaluation, and returns non-zero on any failure.
   - _Depends on: 7.5, 1.6_
   - _Requirements: 1.1, 1.2, 1.6, 2.2_
 
-- [ ] 7.7 Write `tests/unit/test_eval_gate.py`: a passing run reports pass; a deliberately broken scenario and a deliberately lowered score each fail the build and name the regressed group; run persistence and delta computation across two runs.
+- [x] 7.7 Write `tests/unit/test_eval_gate.py`: a passing run reports pass; a deliberately broken scenario and a deliberately lowered score each fail the build and name the regressed group; run persistence and delta computation across two runs.
   - _Depends on: 7.6_
   - _Requirements: 1.2, 1.3, 1.4_
 
-- [ ] 7.8 **CP6 checkpoint.** Run `mellow-verify`; demonstrate the gate by temporarily breaking one scenario, confirming rejection, then restoring it. Write the journal entry and `docs/evidence/m01-cp6-evaluation.md` with the report card pasted verbatim. Commit `checkpoint(m01): add evaluation regression gate` and push.
+- [x] 7.8 **CP6 checkpoint.** Run `mellow-verify`; demonstrate the gate by temporarily breaking one scenario, confirming rejection, then restoring it. Write the journal entry and `docs/evidence/m01-cp6-evaluation.md` with the report card pasted verbatim. Commit `checkpoint(m01): add evaluation regression gate` and push.
   - _Depends on: 7.7_
   - _Requirements: 1.1, 1.2, 1.3, 3.2_
 

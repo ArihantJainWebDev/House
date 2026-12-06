@@ -99,6 +99,7 @@ A single line is enough. A bare "all pass" is accepted only when the guide has n
 | [m01-cp3-capabilities](m01-cp3-capabilities.md) | User-verified, committed | Accept |
 | [m01-cp4-reasoning](m01-cp4-reasoning.md) | User-verified, committed | Accept |
 | [m01-cp5-terminals](m01-cp5-terminals.md) | User-verified, committed | Accept with limits |
+| [m01-cp6-evaluation](m01-cp6-evaluation.md) | Agent-verified, uncommitted | Pending Owner review |
 
 ## CP5 repeated-message recovery note
 

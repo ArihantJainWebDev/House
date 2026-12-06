@@ -94,7 +94,7 @@ def test_default_stages_order_and_interpreter() -> None:
     assert "importlinter" in " ".join(arch.command)
     assert tests.command[0] == sys.executable
     assert tests.command[1:3] == ("-m", "pytest")
-    assert evaluation.runner(evaluation.command).status is Status.NOT_AVAILABLE
+    assert evaluation.runner(evaluation.command).status is Status.PASS
 
 
 def test_main_passes_strict_flag(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
