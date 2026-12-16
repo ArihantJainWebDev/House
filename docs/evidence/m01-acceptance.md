@@ -1,6 +1,6 @@
 # m01 Acceptance Report
 
-- **Date:** 2026-12-08
+- **Date:** 2026-12-17
 - **Milestone:** m01-brain
 - **Status:** Ready for Owner review (not yet accepted)
 - **Requirements covered:** All m01 requirements (1–10)
@@ -24,16 +24,14 @@ m01-brain delivers a tested Python Core Service that:
 | Stage | Result | Details |
 | --- | --- | --- |
 | Architecture | PASS | 6 layer contracts kept, 0 broken |
-| Tests | PASS | 1452 passed, 2 skipped, 10 deselected, 1 warning |
+| Tests | PASS | 1460 passed, 2 skipped, 10 deselected, 1 warning in 43.48s |
 | Evaluation | PASS | Overall score 1.000, verdict PASS |
 
-### Clean-Install Verification
+### Final Offline Verification
 
-A fresh virtual environment with non-editable install passes all offline checks:
+A final local gate was run after the engineering fixes with the project virtual environment (`Python 3.14.7`): architecture `6 kept, 0 broken`, tests `1460 passed, 2 skipped, 10 deselected, 1 warning in 43.48s`, and evaluation `OVERALL score 1.000 verdict PASS`. Python 3.12.10 and 3.13.17 are installed on the machine but do not have pytest or the project dependencies, so no cross-version test run was attempted and no packages were installed.
 
-```
-python -c "from mellow.verify import main; main()"
-```
+The focused regression suite also passed: `106 passed, 1 warning in 7.81s` covering settings propagation, session context, Chat and Trace rendering, launcher, wiring and real-process smoke.
 
 ## Manual Acceptance Test (Two-Terminal)
 
@@ -45,7 +43,7 @@ The Owner should perform this manual test to verify the two-terminal experience:
    ```
    MELLOW_CHAT_MODELS=groq:openai/gpt-oss-120b
    GROQ_API_KEY=<your Groq API key>
-   OWNER_TIMEZONE=America/New_York
+   MELLOW_TIMEZONE=America/New_York
    ```
 
 2. Install the package (editable or non-editable)
@@ -70,8 +68,8 @@ Hello, what can you do?
 ```
 
 Expected behavior:
-- Reply streams incrementally in Chat terminal
-- Trace terminal shows live events (input.received, context.assembled, model.call, reply.delta, reply.completed)
+- Reply streams in Chat terminal and normal completion returns to the prompt without a `[completed: stop]` marker
+- Trace terminal shows live events (input.received, context.assembled, model.call, reply.streaming, reply.completed). The persisted trace retains the underlying reply.delta events.
 - No API keys or raw provider bodies appear in either terminal
 
 **Terminal 1: Cancel (optional)**

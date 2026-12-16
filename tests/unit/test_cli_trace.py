@@ -85,3 +85,51 @@ def test_unknown_fields_and_raw_provider_body_never_render() -> None:
     asyncio.run(run_trace(client, output.append, reconnect_delay=0, reconnect_attempts=0))
     text = "\n".join(output)
     assert "secret" not in text and "raw_body" not in text and "api_key" not in text
+
+
+def test_aggregates_thousands_of_reply_deltas_into_one_streaming_phase() -> None:
+    output: list[str] = []
+    chunks = [event(index, "reply.delta", {"chars": 1}) for index in range(1, 2506)]
+    chunks.append(event(2506, "reply.completed", {"finish_reason": "stop", "chars": 2505, "chunks": 2505}))
+    asyncio.run(run_trace(FakeClient([chunks]), output.append, reconnect_delay=0, reconnect_attempts=0))
+    text = "\n".join(output)
+    assert text.count("reply.streaming") == 1
+    assert "reply.delta" not in text
+    assert "reply.completed" in text and "status=completed" in text
+    assert "chars=2505" in text and "chunks=2505" in text
+
+
+def test_renders_cancellation_as_a_single_incomplete_reply_summary() -> None:
+    output: list[str] = []
+    client = FakeClient([[
+        event(1, "input.received", {"chars": 12, "channel": "chat"}),
+        event(2, "reply.delta", {"chars": 5}),
+        event(3, "reply.incomplete", {"reason": "cancelled", "chars": 5, "chunks": 1, "error_code": "cancelled"}),
+    ]])
+    asyncio.run(run_trace(client, output.append, reconnect_delay=0, reconnect_attempts=0))
+    text = "\n".join(output)
+    assert text.count("input.received") == 1
+    assert text.count("reply.streaming") == 1
+    assert text.count("reply.incomplete") == 1
+    assert "status=cancelled" in text and "chars=5" in text and "chunks=1" in text
+
+
+def test_interleaved_traces_keep_short_ids_and_independent_aggregates() -> None:
+    output: list[str] = []
+    trace_a = "0123456789abcdef-trace-a"
+    trace_b = "fedcba9876543210-trace-b"
+    client = FakeClient([[
+        event(1, "input.received", {"chars": 1, "channel": "chat"}, trace_a),
+        event(1, "input.received", {"chars": 2, "channel": "chat"}, trace_b),
+        event(2, "reply.delta", {"chars": 3}, trace_a),
+        event(2, "reply.delta", {"chars": 4}, trace_b),
+        event(3, "reply.completed", {"finish_reason": "stop", "chars": 3, "chunks": 1}, trace_a),
+        event(3, "reply.incomplete", {"reason": "cancelled", "chars": 4, "chunks": 1, "error_code": "cancelled"}, trace_b),
+    ]])
+    asyncio.run(run_trace(client, output.append, reconnect_delay=0, reconnect_attempts=0))
+    text = "\n".join(output)
+    assert "trace=01234567" in text and "trace=fedcba98" in text
+    assert text.count("reply.streaming") == 2
+    assert "trace=01234567" in next(line for line in output if "status=completed" in line)
+    assert "trace=fedcba98" in next(line for line in output if "status=cancelled" in line)
+    assert trace_a not in text and trace_b not in text

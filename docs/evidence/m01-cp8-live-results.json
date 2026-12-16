@@ -1,0 +1,52 @@
+{
+  "fictional_prompts": true,
+  "kind": "live",
+  "results": [
+    {
+      "completion_latency_ms": 528.982,
+      "completion_tokens": 989,
+      "error_code": "rate_limited",
+      "fallback": "none",
+      "first_event_latency_ms": 517.636,
+      "kind": "live",
+      "model": "openai/gpt-oss-120b",
+      "prompt_tokens": 994,
+      "provider": "groq",
+      "sample_count": 12,
+      "status": "fail",
+      "tool_call_observed": false,
+      "total_tokens": 1983
+    },
+    {
+      "completion_latency_ms": 2627.033,
+      "completion_tokens": 1024,
+      "error_code": "rate_limited",
+      "fallback": "none",
+      "first_event_latency_ms": 2626.039,
+      "kind": "live",
+      "model": "z-ai/glm-5.3:free",
+      "prompt_tokens": 205,
+      "provider": "openrouter",
+      "sample_count": 12,
+      "status": "fail",
+      "tool_call_observed": false,
+      "total_tokens": 1229
+    },
+    {
+      "completion_latency_ms": 60083.546,
+      "completion_tokens": null,
+      "error_code": "timeout",
+      "fallback": "none",
+      "first_event_latency_ms": 60083.31,
+      "kind": "live",
+      "model": "z-ai/glm-5.3-flash",
+      "prompt_tokens": null,
+      "provider": "nvidia",
+      "sample_count": 12,
+      "status": "fail",
+      "tool_call_observed": false,
+      "total_tokens": null
+    }
+  ],
+  "schema_version": 1
+}

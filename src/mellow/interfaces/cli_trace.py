@@ -15,6 +15,7 @@ import json
 import os
 import secrets
 from collections.abc import AsyncIterator, Callable, Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -156,13 +157,55 @@ def _number(data: Mapping[str, Any], *names: str) -> str | None:
     return None
 
 
-def _render_event(
-    event: Mapping[str, Any], output: Output, first_at: datetime | None = None
-) -> datetime | None:
-    """Render one wire event using only known, non-text fields.
+@dataclass(slots=True)
+class _TraceState:
+    """Presentation-only state for one trace.
 
-    The return value is the first valid timestamp, used for relative timing.
-    Unknown event data is intentionally ignored rather than stringified.
+    The structured trace remains event-for-event in the store.  This state only
+    folds the high-volume delta phase into one live status line and supplies the
+    final counts when the terminal reply event arrives.
+    """
+
+    first_at: datetime | None = None
+    delta_chars: int = 0
+    delta_chunks: int = 0
+    streaming_rendered: bool = False
+    context_rendered: bool = False
+
+
+def _short_trace_id(trace_id: object) -> str:
+    value = trace_id if isinstance(trace_id, str) else ""
+    return value if len(value) <= 12 else value[:8]
+
+
+def _timing(event: Mapping[str, Any], state: _TraceState) -> str:
+    at = _timestamp(event.get("at"))
+    if at is None:
+        return "at=?"
+    if state.first_at is None:
+        state.first_at = at
+    absolute = at.astimezone().strftime("%H:%M:%S.%f")[:-3]
+    relative = (at - state.first_at).total_seconds()
+    return f"at={absolute} +{relative:.3f}s"
+
+
+def _base_parts(event: Mapping[str, Any], state: _TraceState) -> list[str]:
+    seq = _field(event, "seq", "?")
+    trace_id = _short_trace_id(_field(event, "trace_id", ""))
+    parts = [f"#{seq}", _timing(event, state)]
+    if trace_id:
+        parts.append(f"trace={trace_id}")
+    return parts
+
+
+def _render_event(
+    event: Mapping[str, Any], output: Output, first_at: datetime | None = None, *, state: _TraceState | None = None
+) -> datetime | None:
+    """Render a readable phase summary without exposing response text.
+
+    ``reply.delta`` events are still received and counted, but never printed.
+    The first delta produces one ``reply.streaming`` phase line and the
+    terminal reply event prints the authoritative aggregate counts.
     """
     if not isinstance(event, Mapping):
         return first_at
@@ -175,27 +218,28 @@ def _render_event(
             _write(output, f"[trace] GAP dropped={count}")
         return first_at
 
-    trace_id = _field(event, "trace_id", "")
-    seq = _field(event, "seq", "?")
-    at = _timestamp(event.get("at"))
-    if first_at is None and at is not None:
-        first_at = at
-    timing = ""
-    if at is not None:
-        absolute = at.astimezone().strftime("%H:%M:%S.%f")[:-3]
-        relative = (at - first_at).total_seconds() if first_at is not None else 0.0
-        timing = f"at={absolute} +{relative:.3f}s"
-    else:
-        timing = "at=?"
-
+    presentation = state or _TraceState(first_at=first_at)
     data = _data(event)
-    parts = [f"#{seq}", timing, f"{kind}"]
-    if trace_id:
-        parts.append(f"trace={trace_id}")
+    parts = _base_parts(event, presentation)
 
-    # These are the only fields allowed to reach the terminal.  In particular,
-    # prompt/reply text, headers, bodies and unknown hostile additions do not.
+    if kind == "reply.delta":
+        chars = data.get("chars")
+        if isinstance(chars, int) and not isinstance(chars, bool):
+            presentation.delta_chars += chars
+        presentation.delta_chunks += 1
+        if not presentation.streaming_rendered:
+            presentation.streaming_rendered = True
+            parts.append("reply.streaming")
+            parts.append(f"chunks={presentation.delta_chunks}")
+            parts.append(f"chars={presentation.delta_chars}")
+            _write(output, " ".join(parts))
+        return presentation.first_at
+
+    if kind == "context.assembled" and presentation.context_rendered:
+        return presentation.first_at
+
     if kind == "model.call":
+        parts.append("model.call")
         for name in ("task", "provider", "model", "outcome", "fallback", "error_code", "retryable", "finish_reason"):
             if name in data and isinstance(data[name], (str, int, float, bool)):
                 parts.append(f"{name}={data[name]}")
@@ -208,11 +252,14 @@ def _render_event(
             if token:
                 parts.append(token)
     elif kind == "tool.invoked":
+        parts.append("tool.invoked")
         for name in ("tool", "call_id"):
             if isinstance(data.get(name), str):
                 parts.append(f"{name}={data[name]}")
-        parts.append("arguments=<validated>") if "arguments" in data else None
+        if "arguments" in data:
+            parts.append("arguments=<validated>")
     elif kind == "tool.result":
+        parts.append("tool.result")
         for name in ("tool", "call_id", "status", "error_code"):
             if isinstance(data.get(name), (str, int, float, bool)):
                 parts.append(f"{name}={data[name]}")
@@ -220,38 +267,49 @@ def _render_event(
         if token:
             parts.append(token)
     elif kind in {"reply.completed", "reply.incomplete"}:
-        for name in ("finish_reason", "reason", "error_code"):
-            if isinstance(data.get(name), str):
-                parts.append(f"{name}={data[name]}")
-        for name in ("chars", "chunks"):
-            token = _number(data, name)
-            if token:
-                parts.append(token)
-    elif kind == "reply.delta":
-        token = _number(data, "chars")
-        if token:
-            parts.append(token)
+        parts.append(kind)
+        reason = data.get("reason") if isinstance(data.get("reason"), str) else None
+        status = "completed" if kind == "reply.completed" else ("cancelled" if reason == "cancelled" else "incomplete")
+        parts.append(f"status={status}")
+        if isinstance(data.get("finish_reason"), str):
+            parts.append(f"finish_reason={data['finish_reason']}")
+        if reason:
+            parts.append(f"reason={reason}")
+        if isinstance(data.get("error_code"), str):
+            parts.append(f"error_code={data['error_code']}")
+        chars = data.get("chars") if isinstance(data.get("chars"), int) else presentation.delta_chars
+        chunks = data.get("chunks") if isinstance(data.get("chunks"), int) else presentation.delta_chunks
+        parts.append(f"chars={chars}")
+        parts.append(f"chunks={chunks}")
     elif kind == "input.received":
+        parts.append("input.received")
         for name in ("chars", "channel"):
             if isinstance(data.get(name), (str, int, float, bool)):
                 parts.append(f"{name}={data[name]}")
     elif kind == "context.assembled":
+        presentation.context_rendered = True
+        parts.append("context.assembled")
         for name in ("messages", "approx_tokens", "budget_tokens", "manifest_included"):
             if isinstance(data.get(name), (str, int, float, bool)):
                 parts.append(f"{name}={data[name]}")
         if isinstance(data.get("tools_offered"), (list, tuple)):
             parts.append(f"tools={len(data['tools_offered'])}")
     elif kind == "health.changed":
+        parts.append("health.changed")
         for name in ("component", "kind", "from_status", "to_status", "reason"):
             if isinstance(data.get(name), str):
                 parts.append(f"{name}={data[name]}")
+    else:
+        # Do not stringify unknown data. Known phase events above are the only
+        # fields allowed to reach the terminal.
+        return presentation.first_at
 
     if "persisted" in data and isinstance(data["persisted"], bool):
         parts.append(f"persisted={data['persisted']}")
     if isinstance(data.get("store_error_code"), str):
         parts.append(f"store_error={data['store_error_code']}")
     _write(output, " ".join(parts))
-    return first_at
+    return presentation.first_at
 
 
 async def _close(value: Any) -> None:
@@ -281,7 +339,7 @@ async def run_trace(
     if reconnect_delay < 0 or reconnect_attempts < 0:
         raise ValueError("reconnect settings must be non-negative")
     last_seq: dict[str, int] = {}
-    first_at: datetime | None = None
+    states: dict[str, _TraceState] = {}
     stream: Any = None
     try:
         if replay:
@@ -300,7 +358,7 @@ async def run_trace(
                     previous = last_seq.get(trace_key, 0)
                     if isinstance(seq, int) and seq <= previous:
                         continue
-                    first_at = _render_event(event, output, first_at)
+                    _render_event(event, output, state=states.setdefault(trace_key, _TraceState()))
                     if isinstance(seq, int):
                         last_seq[trace_key] = seq
             return
@@ -320,7 +378,7 @@ async def run_trace(
                     previous = last_seq.get(event_key, 0)
                     if isinstance(seq, int) and seq <= previous:
                         continue
-                    first_at = _render_event(event, output, first_at)
+                    _render_event(event, output, state=states.setdefault(event_key, _TraceState()))
                     if isinstance(seq, int):
                         last_seq[event_key] = seq
                 await _close(stream)

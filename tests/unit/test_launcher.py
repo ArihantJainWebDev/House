@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import importlib
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from mellow.interfaces.launcher import launch
+from mellow.bootstrap.settings import ModelRef, Settings
+from mellow.interfaces.launcher import LaunchPlan, default_core_process_factory, launch
 from mellow.shared.types import Err, Ok
 
 
@@ -55,6 +57,45 @@ def start(world: FakeWorld, **overrides):
     )
     options.update(overrides)
     return launch(**options)
+
+
+def test_default_core_factory_forwards_parent_settings(monkeypatch, tmp_path):
+    captured = {}
+
+    class FakeCore:
+        stdout = None
+
+    def popen(command, **kwargs):
+        captured["command"] = command
+        captured.update(kwargs)
+        return FakeCore()
+
+    monkeypatch.setattr("mellow.interfaces.launcher.subprocess.Popen", popen)
+    plan = LaunchPlan(
+        "127.0.0.1",
+        8765,
+        tmp_path / "store.sqlite3",
+        tmp_path / "launch.token",
+        "launch-token",
+        core_environment={
+            "MELLOW_TIMEZONE": "Asia/Kolkata",
+            "MELLOW_CHAT_MODELS": "groq:free-model",
+            "MELLOW_EVALUATION_MODELS": "local:eval-model",
+            "LOCAL_BASE_URL": "http://127.0.0.1:1234/v1",
+            "GROQ_API_KEY": "fictional-groq-key",
+        },
+    )
+
+    default_core_process_factory(plan)
+
+    environment = captured["env"]
+    assert environment["MELLOW_TIMEZONE"] == "Asia/Kolkata"
+    assert environment["MELLOW_CHAT_MODELS"] == "groq:free-model"
+    assert environment["MELLOW_EVALUATION_MODELS"] == "local:eval-model"
+    assert environment["LOCAL_BASE_URL"] == "http://127.0.0.1:1234/v1"
+    assert environment["GROQ_API_KEY"] == "fictional-groq-key"
+    assert environment["MELLOW_LAUNCH_TOKEN"] == "launch-token"
+    assert environment["MELLOW_STORE_PATH"] == str(tmp_path / "store.sqlite3")
 
 
 def test_success_starts_one_core_then_chat_then_trace_without_secret_in_repr(tmp_path):
@@ -172,13 +213,45 @@ def test_entrypoint_importable():
     assert callable(module.main)
 
 
+def test_main_loads_project_env_path_and_forwards_validated_settings(monkeypatch, tmp_path):
+    module = importlib.import_module("mellow.interfaces.launcher")
+    world = FakeWorld(tmp_path)
+    result = start(world)
+    called = {}
+    loaded = {}
+
+    def load_settings(env_file):
+        loaded["env_file"] = env_file
+        return Ok(Settings(owner_timezone=ZoneInfo("UTC"), chat_models=(ModelRef("local", "test"),)))
+
+    monkeypatch.setattr("mellow.bootstrap.settings.load_settings_from_process", load_settings)
+    monkeypatch.setattr(module, "launch", lambda **kwargs: (called.update(kwargs) or result))
+    monkeypatch.setattr("builtins.input", lambda: (_ for _ in ()).throw(KeyboardInterrupt))
+    monkeypatch.chdir(tmp_path)
+
+    assert module.main(["--store", str(world.store)]) == 0
+    assert loaded["env_file"] == tmp_path / ".env"
+    assert called["core_environment"] == {
+        "MELLOW_TIMEZONE": "UTC",
+        "MELLOW_BIND_HOST": "127.0.0.1",
+        "MELLOW_BIND_PORT": "8765",
+        "MELLOW_CHAT_MODELS": "local:test",
+        "MELLOW_EVALUATION_MODELS": "",
+    }
+    assert len(world.cleaned) == 3
+
+
 def test_main_ctrl_c_shuts_down_cleanly(monkeypatch, tmp_path):
     module = importlib.import_module("mellow.interfaces.launcher")
     world = FakeWorld(tmp_path)
     result = start(world)
-    monkeypatch.setattr(module, "launch", lambda **kwargs: result)
+    called = {}
+    monkeypatch.setattr(module, "launch", lambda **kwargs: (called.update(kwargs) or result))
     monkeypatch.setattr("builtins.input", lambda: (_ for _ in ()).throw(KeyboardInterrupt))
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MELLOW_TIMEZONE", "UTC")
     monkeypatch.setenv("MELLOW_CHAT_MODELS", "local:test")
     assert module.main(["--store", str(world.store)]) == 0
+    assert called["core_environment"]["MELLOW_TIMEZONE"] == "UTC"
+    assert called["core_environment"]["MELLOW_CHAT_MODELS"] == "local:test"
     assert len(world.cleaned) == 3

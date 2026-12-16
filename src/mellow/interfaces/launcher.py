@@ -50,6 +50,7 @@ class LaunchPlan:
     token: str = field(repr=False)
     provider_mode: str = "production"
     cleanup_store: bool = False
+    core_environment: Mapping[str, str] = field(default_factory=dict, repr=False)
 
     @property
     def base_url(self) -> str:
@@ -234,6 +235,7 @@ def launch(
     cleanup: Callable[[Any], Any] | None = None,
     provider_mode: str = "production",
     cleanup_store: bool = False,
+    core_environment: Mapping[str, str] | None = None,
 ) -> LaunchResult:
     """Start one Core Service, then Chat and Trace, in that order."""
     bind = validate_bind_host(host)
@@ -258,7 +260,16 @@ def launch(
         if not isinstance(token, str) or not token:
             lock.release()
             return _failure("token_invalid", "The per-launch token is invalid.")
-        plan = LaunchPlan(bind.value, port, store_path, token_path, token, provider_mode, cleanup_store)
+        plan = LaunchPlan(
+            bind.value,
+            port,
+            store_path,
+            token_path,
+            token,
+            provider_mode,
+            cleanup_store,
+            dict(core_environment or {}),
+        )
         core = core_process_factory(plan)
         if core is None or not _call_probe(health_probe, plan):
             _safe_cleanup(core, cleanup)
@@ -300,6 +311,7 @@ def _forward_core_output(process: subprocess.Popen[str]) -> None:
 def default_core_process_factory(plan: LaunchPlan) -> subprocess.Popen[str]:
     command = [sys.executable, "-m", "uvicorn", "mellow.bootstrap.wiring:create_app", "--factory", "--host", plan.host, "--port", str(plan.port)]
     environment = dict(os.environ)
+    environment.update(plan.core_environment)
     environment.update({
         "MELLOW_LAUNCH_TOKEN": plan.token,
         "MELLOW_STORE_PATH": str(plan.store_path),
@@ -307,6 +319,10 @@ def default_core_process_factory(plan: LaunchPlan) -> subprocess.Popen[str]:
         "MELLOW_TIMEZONE": "UTC" if plan.provider_mode == "scripted" else environment.get("MELLOW_TIMEZONE", ""),
         "MELLOW_BIND_HOST": plan.host,
         "MELLOW_BIND_PORT": str(plan.port),
+        "MELLOW_CHAT_MODELS": environment.get("MELLOW_CHAT_MODELS", ""),
+        "GROQ_API_KEY": environment.get("GROQ_API_KEY", ""),
+        "OPENROUTER_API_KEY": environment.get("OPENROUTER_API_KEY", ""),
+        "NVIDIA_API_KEY": environment.get("NVIDIA_API_KEY", ""),
     })
     process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=environment)
     threading.Thread(target=_forward_core_output, args=(process,), daemon=True).start()
@@ -357,10 +373,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         store = demo_root / "demo.sqlite3"
         mode = "scripted"
         host = "127.0.0.1"
+        core_environment = {}
         cleanup_store = True
     else:
         from mellow.bootstrap.settings import load_settings_from_process
-        settings_result = load_settings_from_process(None)
+        settings_result = load_settings_from_process(Path.cwd() / ".env")
         if isinstance(settings_result, Err):
             print("[mellow] startup_failed: configuration is invalid; set MELLOW_TIMEZONE and provider settings, or use --demo.", file=sys.stderr, flush=True)
             return 1
@@ -371,6 +388,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         store = args.store or (Path.home() / "AppData" / "Local" / "Mellow" / "store.sqlite3")
         host = args.host or settings_result.value.bind_host
         mode = args.provider_mode
+        core_environment = settings_result.value.process_environment()
         cleanup_store = False
 
     result = launch(
@@ -380,6 +398,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         token_path=args.token_path,
         provider_mode=mode,
         cleanup_store=cleanup_store,
+        core_environment=core_environment,
         core_process_factory=default_core_process_factory,
         terminal_opener=default_terminal_opener,
         health_probe=_default_health_probe,

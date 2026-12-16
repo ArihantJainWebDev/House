@@ -19,6 +19,7 @@ from mellow.adapters.system_clock import SystemClock
 from mellow.application.context_assembler import ContextAssembler
 from mellow.application.queries import QueryContext, get_capability_manifest, get_health_report
 from mellow.application.reasoning_loop import ReasoningLoop
+from mellow.application.session import ConversationState
 from mellow.domain.health.monitor import HealthMonitor
 from mellow.domain.providers.layer import ProviderLayer
 from mellow.domain.self_model.manifest import CapabilityManifest, build_manifest
@@ -60,8 +61,10 @@ class CoreApplication:
     trace_bus: TraceBus
     trace_emitter: TraceEmitter
     provider: Any
+    sessions: dict[str, ConversationState]
 
     def close(self) -> None:
+        self.sessions.clear()
         self.trace_bus.close()
         self.trace_store.close()
         close = getattr(self.provider, "aclose", None)
@@ -165,9 +168,18 @@ def build_core(
         {ModelTask.CHAT: chat_chain, ModelTask.EVALUATION: tuple()}, factory, now, ContextTraceRecorder()
     )
     loop = ReasoningLoop(assembler, provider, registry, time_context, trace_emitter=emitter)
+    sessions: dict[str, ConversationState] = {}
     query = QueryContext(registry, built_manifest.value, health)
-    app = create_api_app(loop, lambda: get_capability_manifest(query), lambda: get_health_report(query), store.value, bus, token)
-    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, bus, emitter, provider))
+    app = create_api_app(
+        loop,
+        lambda: get_capability_manifest(query),
+        lambda: get_health_report(query),
+        store.value,
+        bus,
+        token,
+        session_states=sessions,
+    )
+    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, bus, emitter, provider, sessions))
 
 
 @dataclass(slots=True)

@@ -23,6 +23,7 @@ from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from mellow.application.session import ConversationState
 from mellow.shared.errors import ConfigurationError, MellowError, ValidationError
 from mellow.shared.types import Err, Ok, Result
 
@@ -75,6 +76,7 @@ def create_launch_token(
 class _ChatRequest:
     message: str
     recent_turns: tuple[Any, ...]
+    session_id: str | None
 
 
 def _safe_error(code: str, message: str, status: int) -> JSONResponse:
@@ -190,6 +192,9 @@ def _parse_chat(raw: object, size: int, limit: int = MAX_BODY_BYTES) -> _ChatReq
     turns_raw = raw.get("recent_turns", [])
     if not isinstance(turns_raw, list) or len(turns_raw) > 32:
         raise ValidationError("request is invalid", code="chat_invalid_request")
+    session_id = raw.get("session_id")
+    if session_id is not None and (not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 128):
+        raise ValidationError("request is invalid", code="chat_invalid_request")
     from mellow.ports.chat_model import Message
 
     turns: list[Message] = []
@@ -202,7 +207,7 @@ def _parse_chat(raw: object, size: int, limit: int = MAX_BODY_BYTES) -> _ChatReq
     for field in ("manifest", "tool_inputs"):
         if field in raw and not isinstance(raw[field], (Mapping, list)):
             raise ValidationError("request is invalid", code="chat_invalid_request")
-    return _ChatRequest(message=message, recent_turns=tuple(turns))
+    return _ChatRequest(message=message, recent_turns=tuple(turns), session_id=session_id)
 
 
 def _auth_value(headers: Mapping[str, str], expected: str) -> bool:
@@ -225,12 +230,14 @@ def create_app(
     expected_token: str,
     *,
     max_body_bytes: int = MAX_BODY_BYTES,
+    session_states: dict[str, ConversationState] | None = None,
 ) -> Starlette:
     """Build an app from injected Core Service dependencies; performs no I/O."""
     if not isinstance(expected_token, str) or not expected_token:
         raise ValueError("expected_token is required")
     if not isinstance(max_body_bytes, int) or max_body_bytes < 1:
         raise ValueError("max_body_bytes must be positive")
+    sessions = session_states if session_states is not None else {}
 
     async def authorized(request: Request) -> bool:
         return _auth_value(request.headers, expected_token)
@@ -308,7 +315,22 @@ def create_app(
                 if isinstance(manifest_result, Err):
                     yield (json.dumps({"kind": "failed", "trace_id": None, "code": "manifest_unavailable", "message": "The manifest is unavailable."}) + "\n").encode()
                     return
-                iterator = reasoning_loop.handle(parsed.message, manifest=_result_value(manifest_result), recent_turns=parsed.recent_turns)
+                state = None
+                recent_turns = parsed.recent_turns
+                if parsed.session_id is not None:
+                    # A Chat CLI owns one generated id for its lifetime.  The
+                    # state stays in this Core process only and is never read
+                    # from the trace store, so separate terminals cannot share
+                    # conversation history and restarts start empty.
+                    state = sessions.setdefault(parsed.session_id, ConversationState())
+                    recent_turns = ()
+                handle_kwargs: dict[str, object] = {
+                    "manifest": _result_value(manifest_result),
+                    "recent_turns": recent_turns,
+                }
+                if state is not None:
+                    handle_kwargs["state"] = state
+                iterator = reasoning_loop.handle(parsed.message, **handle_kwargs)
                 async for event in iterator:
                     yield (json.dumps(_chat_json(event), separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
             except asyncio.CancelledError:

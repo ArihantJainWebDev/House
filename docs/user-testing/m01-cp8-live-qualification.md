@@ -1,7 +1,7 @@
 # m01 CP8 — Live Qualification User Test Guide
 
 - **Checkpoint:** CP8 (Live provider qualification and milestone verification)
-- **Date:** 2026-12-08
+- **Date:** 2026-12-17
 - **Requirements covered:** 3.1, 3.2, 3.3, 3.4, 6.3, 6.4, 7.3, 9.4
 
 ## Purpose
@@ -20,7 +20,7 @@ This guide walks the Owner through the manual acceptance test for m01-brain. It 
    ```
    MELLOW_CHAT_MODELS=groq:openai/gpt-oss-120b
    GROQ_API_KEY=<your Groq API key>
-   OWNER_TIMEZONE=America/New_York
+   MELLOW_TIMEZONE=America/New_York
    ```
 
 2. Activate your virtual environment:
@@ -42,7 +42,7 @@ mellow-verify
 ...
 Contracts: 6 kept, 0 broken.
 == tests ==
-1452 passed, 2 skipped, 10 deselected, 1 warning in ~35s
+1460 passed, 2 skipped, 10 deselected, 1 warning in 43.48s
 == evaluation ==
 OVERALL score 1.000 verdict PASS
 == summary ==
@@ -83,18 +83,18 @@ Hello, what can you do?
 ```
 
 **Expected behavior:**
-- The reply streams character-by-character or in small chunks
+- The reply renders readable Markdown and normal completion returns to the prompt without a `[completed: stop]` marker
 - The Trace terminal shows events like:
   - `input.received`
   - `context.assembled`
   - `model.call` (provider: groq, model: openai/gpt-oss-120b)
-  - `reply.delta` (multiple)
+  - `reply.streaming` (one aggregate live-rendered phase summary; persisted traces retain `reply.delta` events)
   - `reply.completed`
 - No API key appears in either terminal
 - No raw provider response body appears
 
 **Record:**
-- [ ] Reply streams incrementally
+- [ ] Reply renders readable Markdown and returns to the prompt quietly
 - [ ] Trace shows live events
 - [ ] No secrets visible
 - [ ] Model is groq:openai/gpt-oss-120b
@@ -140,7 +140,7 @@ What time is it?
 
 **Expected behavior:**
 - New request processes normally
-- Mellow reports the current time based on OWNER_TIMEZONE
+- Mellow reports the current time based on `MELLOW_TIMEZONE`
 
 **Record:**
 - [ ] Cancel stops the stream

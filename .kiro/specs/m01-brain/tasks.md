@@ -212,7 +212,7 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
   - _Depends on: 5.5_
   - _Requirements: 8.3, 8.4, 8.5_
 
-- [ ] 5.7 **CP4 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp4-reasoning.md`. Commit `checkpoint(m01): implement single reasoning loop with tool calling` and push.
+- [x] 5.7 **CP4 checkpoint.** Run `mellow-verify`. Write the journal entry and `docs/evidence/m01-cp4-reasoning.md`. Commit `checkpoint(m01): implement single reasoning loop with tool calling` and push.
   - _Depends on: 5.6_
   - _Requirements: 1.1, 1.2, 3.2_
 
@@ -278,85 +278,85 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
 
 ### 8. Property-based verification (CP7)
 
-- [ ] 8.1 Write `tests/property/test_provider_fallback.py` for **Design Property 1**: for any provider chain and failure pattern, the provider used is the first non-failing entry in order, and an exhausted chain yields a single typed error.
+- [x] 8.1 Write `tests/property/test_provider_fallback.py` for **Design Property 1**: for any provider chain and failure pattern, the provider used is the first non-failing entry in order, and an exhausted chain yields a single typed error.
   - _Depends on: 2.5_
   - _Requirements: 4.4_
 
-- [ ] 8.2 Write `tests/property/test_no_secret_leak.py` for **Design Property 2**: for any provider failure and any configured secret values, neither the typed error message nor any emitted trace event contains a secret value or a raw response body.
+- [x] 8.2 Write `tests/property/test_no_secret_leak.py` for **Design Property 2**: for any provider failure and any configured secret values, neither the typed error message nor any emitted trace event contains a secret value or a raw response body.
   - _Depends on: 2.4, 3.2_
   - _Requirements: 4.5, 6.6_
 
-- [ ] 8.3 Write `tests/property/test_model_call_traced.py` for **Design Property 3**: every completed or failed model call has exactly one model-call trace event carrying provider, model, task, latency, token usage when reported and fallback status.
+- [x] 8.3 Write `tests/property/test_model_call_traced.py` for **Design Property 3**: every completed or failed model call has exactly one model-call trace event carrying provider, model, task, latency, token usage when reported and fallback status.
   - _Depends on: 2.6, 3.4_
   - _Requirements: 4.6_
 
-- [ ] 8.4 Write `tests/property/test_trace_order.py` for **Design Property 4**: for any handled request, trace sequence numbers strictly increase from the first, every event carries the required fields with a timezone-aware UTC timestamp, and the required kinds appear in their defined order.
+- [x] 8.4 Write `tests/property/test_trace_order.py` for **Design Property 4**: for any handled request, trace sequence numbers strictly increase from the first, every event carries the required fields with a timezone-aware UTC timestamp, and the required kinds appear in their defined order.
   - _Depends on: 3.4, 5.4_
   - _Requirements: 6.1, 6.2_
 
-- [ ] 8.5 Write `tests/property/test_trace_replay.py` for **Design Property 5**: reading a stored trace reproduces the emitted events in the emitted order.
+- [x] 8.5 Write `tests/property/test_trace_replay.py` for **Design Property 5**: reading a stored trace reproduces the emitted events in the emitted order.
   - _Depends on: 3.5_
   - _Requirements: 6.5_
 
-- [ ] 8.6 Write `tests/property/test_tools_equal_manifest.py` for **Design Property 6**: for any registry composition and health states, the tool specifications offered to the model are exactly the capabilities the manifest marks available, and the manifest is present in every request.
+- [x] 8.6 Write `tests/property/test_tools_equal_manifest.py` for **Design Property 6**: for any registry composition and health states, the tool specifications offered to the model are exactly the capabilities the manifest marks available, and the manifest is present in every request.
   - _Depends on: 5.2, 4.4_
   - _Requirements: 7.3, 8.2_
 
-- [ ] 8.7 Write `tests/property/test_manifest_completeness.py` for **Design Property 7**: every registered capability appears in the manifest with its required fields, and an unavailable capability is marked unavailable with a reason rather than removed.
+- [x] 8.7 Write `tests/property/test_manifest_completeness.py` for **Design Property 7**: every registered capability appears in the manifest with its required fields, and an unavailable capability is marked unavailable with a reason rather than removed.
   - _Depends on: 4.4_
   - _Requirements: 7.2, 7.4, 8.5, 9.2_
 
-- [ ] 8.8 Write `tests/property/test_tool_invocation_traced.py` for **Design Property 8**: every tool invocation produces a tool-invoked event and a matching tool-result event carrying name, validated arguments, status and duration.
+- [x] 8.8 Write `tests/property/test_tool_invocation_traced.py` for **Design Property 8**: every tool invocation produces a tool-invoked event and a matching tool-result event carrying name, validated arguments, status and duration.
   - _Depends on: 5.4_
   - _Requirements: 8.7_
 
-- [ ] 8.9 Write `tests/property/test_health_degrades_safely.py` for **Design Property 9**: for any health check that times out or raises, the component is reported unknown or unavailable, no exception escapes, and the service keeps handling requests.
+- [x] 8.9 Write `tests/property/test_health_degrades_safely.py` for **Design Property 9**: for any health check that times out or raises, the component is reported unknown or unavailable, no exception escapes, and the service keeps handling requests.
   - _Depends on: 4.5_
   - _Requirements: 9.5_
 
-- [ ] 8.10 Write `tests/property/test_health_transitions.py` for **Design Property 10**: any change in a component's availability between checks emits a health-changed trace event describing the transition.
+- [x] 8.10 Write `tests/property/test_health_transitions.py` for **Design Property 10**: any change in a component's availability between checks emits a health-changed trace event describing the transition.
   - _Depends on: 4.5, 3.4_
   - _Requirements: 9.3_
 
-- [ ] 8.11 Write `tests/property/test_timestamps.py` for **Design Property 11**: every emitted trace event timestamp is timezone-aware UTC and round-trips through the store unchanged.
+- [x] 8.11 Write `tests/property/test_timestamps.py` for **Design Property 11**: every emitted trace event timestamp is timezone-aware UTC and round-trips through the store unchanged.
   - _Depends on: 3.3_
   - _Requirements: 10.4_
 
-- [ ] 8.12 Write `tests/property/test_truncated_incomplete.py` for **Design Property 12**: any stream ending without a normal completion marker yields a response marked incomplete.
+- [x] 8.12 Write `tests/property/test_truncated_incomplete.py` for **Design Property 12**: any stream ending without a normal completion marker yields a response marked incomplete.
   - _Depends on: 5.3, 2.2_
   - _Requirements: 5.4_
 
-- [ ] 8.13 Write `tests/property/test_eval_gate_faithful.py` for **Design Property 13**: for any set of test outcomes and group scores with baselines, the verdict fails exactly when some test failed or some group scored below baseline, and the report names the failure.
+- [x] 8.13 Write `tests/property/test_eval_gate_faithful.py` for **Design Property 13**: for any set of test outcomes and group scores with baselines, the verdict fails exactly when some test failed or some group scored below baseline, and the report names the failure.
   - _Depends on: 7.4_
   - _Requirements: 1.2_
 
-- [ ] 8.14 **CP7 checkpoint.** Run `mellow-verify` and confirm all 13 properties execute with at least 100 examples each. Write the journal entry and `docs/evidence/m01-cp7-properties.md` recording example counts and any seed that surfaced a defect. Commit `checkpoint(m01): verify m01 correctness properties` and push.
+- [x] 8.14 **CP7 checkpoint.** Run `mellow-verify` and confirm all 13 properties execute with at least 100 examples each. Write the journal entry and `docs/evidence/m01-cp7-properties.md` recording example counts and any seed that surfaced a defect. Commit `checkpoint(m01): verify m01 correctness properties` and push.
   - _Depends on: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 8.11, 8.12, 8.13_
   - _Requirements: 1.1, 1.2, 3.2_
 
 ### 9. Live qualification and milestone verification (CP8)
 
-- [ ] 9.1 Implement `tools/benchmark_providers.py`: a credential-safe live runner that exercises each configured candidate (Groq, OpenRouter, NVIDIA, local Bionic or LM Studio) against the m01 routing scenarios with fictional prompts only, recording nothing that could identify the Owner and printing no key material. Marked `live` and excluded from the default suite.
+- [x] 9.1 Implement `tools/benchmark_providers.py`: a credential-safe live runner that exercises each configured candidate (Groq, OpenRouter, NVIDIA, local Bionic or LM Studio) against the m01 routing scenarios with fictional prompts only, recording nothing that could identify the Owner and printing no key material. Marked `live` and excluded from the default suite.
   - _Depends on: 7.5, 2.3_
   - _Requirements: 3.1, 4.3, 4.6, 8.4_
 
-- [ ] 9.2 Confirm the local server's real interface: probe `LOCAL_BASE_URL` for the OpenAI-compatible chat endpoint, record the observed shape and port for Bionic, and correct configuration if it differs without changing the `ChatModel` contract.
+- [x] 9.2 Confirm the local server's real interface: probe `LOCAL_BASE_URL` for the OpenAI-compatible chat endpoint, record the observed shape and port for Bionic, and correct configuration if it differs without changing the `ChatModel` contract.
   - _Depends on: 9.1_
   - _Requirements: 4.3, 9.1_
 
-- [ ] 9.3 Run the benchmark and record results: per provider and model, tool-call correctness on the routing scenarios, first-token and completion latency, fallback behaviour and observed free-tier limits. Label every figure `live`, state the sample size, and record that a single run is a sample rather than a benchmark.
+- [x] 9.3 Run the benchmark and record results: per provider and model, tool-call correctness on the routing scenarios, first-token and completion latency, fallback behaviour and observed free-tier limits. Label every figure `live`, state the sample size, and record that a single run is a sample rather than a benchmark.
   - _Depends on: 9.2_
   - _Requirements: 1.3, 3.2, 4.6_
 
-- [ ] 9.4 Select the initial brain model and fallback order from the recorded evidence and write the Decision Record resolving O4 and M1-D6, citing the real measurements. Update the default provider chains in configuration.
+- [x] 9.4 Select the initial brain model and fallback order from the recorded evidence and write the Decision Record resolving O4 and M1-D6, citing the real measurements. Update the default provider chains in configuration.
   - _Depends on: 9.3_
   - _Requirements: 2.4, 4.2, 4.4_
 
-- [ ] 9.5 Run clean-install verification: fresh virtual environment, non-editable install from a clean checkout, `mellow-verify` offline with no credentials present, confirming the suite and the harness pass without network access.
+- [x] 9.5 Run clean-install verification: fresh virtual environment, non-editable install from a clean checkout, `mellow-verify` offline with no credentials present, confirming the suite and the harness pass without network access.
   - _Depends on: 9.4_
   - _Requirements: 1.1, 1.6, 2.1, 2.2_
 
-- [ ] 9.6 **CP8 checkpoint and milestone verification.** Run the two-terminal manual acceptance scenario; write `docs/evidence/m01-acceptance.md` with every command, result, measurement, skipped check and known limitation; update the README to describe only verified m01 capabilities and state plainly that memory, vision, dashboard, avatar, voice and external actions are not implemented. Write the journal entry, commit `checkpoint(m01): qualify live providers and record m01 verification` and push. Report readiness for Owner review; do not mark the milestone accepted.
+- [-] 9.6 **CP8 checkpoint and milestone verification.** Run the two-terminal manual acceptance scenario; write `docs/evidence/m01-acceptance.md` with every command, result, measurement, skipped check and known limitation; update the README to describe only verified m01 capabilities and state plainly that memory, vision, dashboard, avatar, voice and external actions are not implemented. Write the journal entry, commit `checkpoint(m01): qualify live providers and record m01 verification` and push. Report readiness for Owner review; do not mark the milestone accepted.
   - _Depends on: 9.5, 8.14_
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 6.3, 6.4, 7.3, 9.4_
 

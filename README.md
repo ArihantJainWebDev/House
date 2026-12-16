@@ -55,7 +55,7 @@ Create a `.env` file in the project root:
 ```env
 MELLOW_CHAT_MODELS=groq:openai/gpt-oss-120b
 GROQ_API_KEY=your_groq_api_key_here
-OWNER_TIMEZONE=America/New_York
+MELLOW_TIMEZONE=America/New_York
 ```
 
 ### Run

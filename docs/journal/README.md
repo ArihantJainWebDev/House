@@ -644,3 +644,94 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 **Known limitations:** CP7 proves generated offline invariants and the local deterministic gate, not live model quality or milestone acceptance. The Owner may request an explanation of any property through the review guide.
 
 **Commit:** `ea276274a4f1afba09c66746b620ea86a9cdb785` on `milestone/m01-brain`; pushed: yes. Remote head matched at checkpoint time.
+
+## 2026-12-06 — m01 task 9.3 — Live provider benchmark attempt
+
+**Session goal:** Run the credential-safe live provider benchmark and record only shape metrics and safe limitations.
+
+**Tasks attempted:** 9.3 only. Task 9.4 model selection, Decision O4, clean-install task 9.5 and CP8 task 9.6 were not attempted.
+
+**What was built:** `docs/evidence/m01-cp8-live-benchmark.md` records the real benchmark attempt, zero live samples, the local Bionic limitation carried from task 9.2, and the offline verification results. No provider adapter, `ChatModel` contract, configuration, or benchmark code was changed.
+
+**Tests run:**
+
+| Command | Result |
+| --- | --- |
+| `.venv\\Scripts\\python.exe tools\\benchmark_providers.py --samples 1 --output "C:\\Users\\agraw\\AppData\\Local\\Temp\\m01-cp8-live-benchmark.json"` | **live qualification attempt**: `no_candidates`; no provider/model sample was run |
+| `.venv\\Scripts\\python.exe -m pytest tests\\unit\\test_benchmark_providers.py -q` | **local**: `10 deselected in 0.33s` |
+| `.venv\\Scripts\\mellow-verify.exe` | **local**: architecture `6 kept, 0 broken`; `1452 passed, 2 skipped, 10 deselected, 1 warning in 34.58s`; evaluation `OVERALL score 1.000 verdict PASS`; exit 0 |
+
+**Evaluation:** No live evaluation row was produced because `MELLOW_CHAT_MODELS` was empty. The live attempt observed 0 provider samples and 0 scenarios. A single live run is a sample, not a benchmark or guarantee; this attempt did not reach a provider sample.
+
+**Bugs found:** The benchmark tool has no model-list discovery path when the configured candidate list is empty. No provider or adapter defect was measured. Direct unauthenticated discovery was blocked before execution by the execution safety boundary, so no provider endpoint result is claimed.
+
+**Decisions:** None. No model or fallback order was selected; Decision O4 remains for task 9.4.
+
+**Assumptions still unverified:** Hosted candidate IDs, tool-call behaviour, first-event and completion latency, token usage, fallback behaviour, and free-tier limits remain unmeasured. Local Bionic availability and interface remain unverified as recorded in the task 9.2 evidence.
+
+**Known limitations:** This is a **live qualification attempt**, not a live benchmark. There are no live provider/model figures to compare. The result cannot support model selection.
+
+**Commit:** none on `milestone/m01-brain`. Pushed: no.
+
+## 2026-12-08 — m01 task 9.3 recovery — Safe live discovery retry
+
+**Session goal:** Recover task 9.3 after the first empty-candidate attempt, without guessing model IDs or exposing credentials.
+
+**Tasks attempted:** 9.3 only. Task 9.4 was not attempted.
+
+**What was built:** Updated `docs/evidence/m01-cp8-live-benchmark.md` and appended this journal entry. No runtime code, `.env`, contract, task metadata, or git state was changed. The hosted discovery command was blocked by the host execution safety guard before any authenticated request ran. The configured local endpoint was probed without credentials and was unavailable.
+
+**Tests run:**
+
+| Command | Result |
+| --- | --- |
+| Safe in-memory local `/models` probe using settings wrapper | **local:** `transport_ConnectError`; no local model ID recovered and no local process started |
+| Hosted model-list discovery attempt | **live:** blocked by execution safety guard before request; no response body, status, model ID, or credential material exposed |
+| `.venv\\Scripts\\mellow-verify.exe` | **local:** architecture `6 kept, 0 broken`; tests `1452 passed, 2 skipped, 10 deselected, 1 warning in 35.50s`; evaluation `OVERALL score 1.000 verdict PASS`; exit 0 |
+
+**Evaluation:** Offline evaluation passed with overall score `1.000`. Live evaluation was not run because no safe candidate model ID was recovered.
+
+**Bugs found:** None in product code. The hosted discovery retry was prevented by the execution safety guard. The first attempt's empty `MELLOW_CHAT_MODELS` condition remains unresolved without a permitted authenticated discovery path.
+
+**Decisions:** None. No model or fallback order was selected; task 9.4 remains pending.
+
+**Assumptions still unverified:** Hosted model IDs, tool-call correctness, first-event and completion latency, token usage, fallback behavior, and free-tier limits. Bionic/LM Studio availability and interface remain unverified because the local endpoint returned safe transport classification `ConnectError`.
+
+**Known limitations:** This recovery has **0 live provider samples / 0 scenarios**. It is a live qualification attempt, not a benchmark. No model ID was guessed, and no raw provider content was recorded.
+
+**Commit:** none yet; the final m01 engineering commit will include this entry. Branch `milestone/m01-brain`; pushed: pending repository-state check.
+
+## 2026-12-17 — m01 engineering closeout — Offline gate and interface regressions
+
+**Session goal:** Finish m01 engineering before Owner testing by resolving the two stale smoke expectations, verifying the recent settings/session/terminal changes, and consolidating the working tree.
+
+**Tasks attempted:** Final m01 engineering closeout and CP8 verification support. No Owner acceptance was recorded.
+
+**What was built or fixed:**
+
+- `src/mellow/application/session.py` isolates in-process conversation state from the interface layer so the architecture contracts remain valid.
+- `src/mellow/application/reasoning_loop.py`, `src/mellow/bootstrap/wiring.py`, and `src/mellow/interfaces/api/app.py` use the isolated session type while preserving same-session context and process-only lifetime.
+- `tests/integration/test_real_process_smoke.py` now expects quiet normal Chat completion and verifies production launch from a temporary `.env` with a fictional local provider, rather than asserting failure in the repository-root environment where `.env` supplies a provider.
+- Acceptance and user-test documentation now uses `MELLOW_TIMEZONE`, records the final gate counts, and describes the Trace terminal's aggregated `reply.streaming` rendering separately from persisted `reply.delta` events.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `.venv\\Scripts\\python.exe -m pytest tests/unit/test_reasoning_loop.py tests/integration/test_reasoning_loop.py tests/integration/test_wiring.py tests/unit/test_settings.py tests/unit/test_cli_chat.py tests/unit/test_cli_trace.py tests/unit/test_launcher.py tests/integration/test_real_process_smoke.py -q` | mock/local | `106 passed, 1 warning in 7.81s` |
+| `.venv\\Scripts\\mellow-verify.exe` | local | architecture `6 kept, 0 broken`; tests `1460 passed, 2 skipped, 10 deselected, 1 warning in 43.48s`; evaluation `OVERALL score 1.000 verdict PASS`; exit 0 |
+| Python 3.12.10 dependency check | local | interpreter present; pytest and project dependencies unavailable; no install attempted |
+| Python 3.13.17 dependency check | local | interpreter present; pytest and project dependencies unavailable; no install attempted |
+| Python 3.14.7 project `.venv` check | local | full gate above passed; system interpreter had pytest but lacked Hypothesis/import-linter, so the project `.venv` was used |
+
+**Evaluation:** Offline evaluation passed every registered group at score `1.000`; the gate reported `OVERALL score 1.000 verdict PASS`. Live provider calls were not made in this closeout.
+
+**Bugs found:** The full gate initially caught one architecture regression caused by the API importing `ConversationState` from `reasoning_loop`, whose domain imports violated the interface isolation contract. Moving session state into `application/session.py` restored all six contracts. The two stale smoke expectations then passed after being updated to the intended behavior.
+
+**Decisions:** No new product decision. The existing settings propagation, process-only session context, quiet Markdown completion, and aggregated Trace presentation behavior were retained because focused and full tests exercise them.
+
+**Assumptions still unverified:** Python 3.12 and 3.13 have not run the suite because their local interpreters lack dependencies. Hosted-provider quality and Owner-observed Windows terminal behavior remain for the Owner's manual test. No live API call was made in this session.
+
+**Known limitations:** One Starlette/httpx deprecation warning remains in the offline suite. The Owner must still perform the manual two-terminal acceptance test; m01 is not accepted by this engineering closeout.
+
+**Commit:** none yet; the final m01 engineering commit will include this entry. Branch `milestone/m01-brain`; pushed: pending repository-state check.

@@ -9,6 +9,7 @@ from starlette.testclient import TestClient
 
 from mellow.bootstrap.settings import Settings
 from mellow.bootstrap.wiring import build_core
+from mellow.adapters.provider_fake import ScriptedChatModel, text_reply
 from mellow.interfaces.launcher import launch
 from mellow.shared.types import Err
 
@@ -47,7 +48,43 @@ def test_scripted_wiring_streams_chat_queries_and_live_trace(tmp_path: Path) -> 
         core.close()
 
 
-def test_production_without_provider_fails_before_core_resources(tmp_path: Path) -> None:
+def test_scripted_chat_keeps_history_per_session_without_persisting_it(tmp_path: Path) -> None:
+    scripted = ScriptedChatModel(
+        [text_reply("hello Arihant"), text_reply("You told me your name."), text_reply("fresh session")]
+    )
+    result = build_core(
+        _settings(),
+        store_path=tmp_path / "session.sqlite3",
+        token="session-token",
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(result, Err)
+    core = result.value
+    try:
+        with TestClient(core.app) as client:
+            headers = {"Authorization": "Bearer session-token"}
+            first = client.post(
+                "/chat", headers=headers, json={"session_id": "terminal-a", "message": "My name is Arihant Jain."}
+            )
+            second = client.post(
+                "/chat", headers=headers, json={"session_id": "terminal-a", "message": "What is my name?"}
+            )
+            fresh = client.post(
+                "/chat", headers=headers, json={"session_id": "terminal-b", "message": "What is my name?"}
+            )
+            assert first.status_code == second.status_code == fresh.status_code == 200
+
+        second_messages = scripted.requests[1].messages
+        fresh_messages = scripted.requests[2].messages
+        assert any(message.role == "user" and message.content == "My name is Arihant Jain." for message in second_messages)
+        assert any(message.role == "assistant" and message.content == "hello Arihant" for message in second_messages)
+        assert all(message.content != "My name is Arihant Jain." for message in fresh_messages)
+        assert all(message.content != "hello Arihant" for message in fresh_messages)
+    finally:
+        core.close()
+
+
     result = build_core(_settings(), store_path=tmp_path / "trace.sqlite3", token="wire-token")
     assert isinstance(result, Err)
     assert result.error.code == "no_chat_provider"

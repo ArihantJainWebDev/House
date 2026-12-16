@@ -475,6 +475,11 @@
         "executionId": "38014f76-6d15-40f7-ab63-db9d291c6cf7",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1796477532033
+      },
+      {
+        "executionId": "82471c20-3962-46fc-863d-035185c574a6",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797439428446
       }
     ],
     "6.1 Implement `interfaces/api/`: a Starlette application bound to loopback only, authenticated by a per-launch token written to a user-only file, exposing a streamed chat endpoint, a manifest endpoint, a health endpoint, a trace replay endpoint and a live trace WebSocket. A non-loopback bind address is refused at startup.": [
@@ -703,6 +708,286 @@
         "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1796556649247
+      }
+    ],
+    "8.1 Write `tests/property/test_provider_fallback.py` for **Design Property 1**: for any provider chain and failure pattern, the provider used is the first non-failing entry in order, and an exhausted chain yields a single typed error.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556717179
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557339801
+      }
+    ],
+    "8.2 Write `tests/property/test_no_secret_leak.py` for **Design Property 2**: for any provider failure and any configured secret values, neither the typed error message nor any emitted trace event contains a secret value or a raw response body.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556718054
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557341554
+      }
+    ],
+    "8.3 Write `tests/property/test_model_call_traced.py` for **Design Property 3**: every completed or failed model call has exactly one model-call trace event carrying provider, model, task, latency, token usage when reported and fallback status.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556719118
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557342160
+      }
+    ],
+    "8.4 Write `tests/property/test_trace_order.py` for **Design Property 4**: for any handled request, trace sequence numbers strictly increase from the first, every event carries the required fields with a timezone-aware UTC timestamp, and the required kinds appear in their defined order.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556719961
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557342825
+      }
+    ],
+    "8.5 Write `tests/property/test_trace_replay.py` for **Design Property 5**: reading a stored trace reproduces the emitted events in the emitted order.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556720573
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557344020
+      }
+    ],
+    "8.6 Write `tests/property/test_tools_equal_manifest.py` for **Design Property 6**: for any registry composition and health states, the tool specifications offered to the model are exactly the capabilities the manifest marks available, and the manifest is present in every request.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556721570
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557344762
+      }
+    ],
+    "8.7 Write `tests/property/test_manifest_completeness.py` for **Design Property 7**: every registered capability appears in the manifest with its required fields, and an unavailable capability is marked unavailable with a reason rather than removed.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556722944
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557345060
+      }
+    ],
+    "8.8 Write `tests/property/test_tool_invocation_traced.py` for **Design Property 8**: every tool invocation produces a tool-invoked event and a matching tool-result event carrying name, validated arguments, status and duration.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556724470
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557345745
+      }
+    ],
+    "8.9 Write `tests/property/test_health_degrades_safely.py` for **Design Property 9**: for any health check that times out or raises, the component is reported unknown or unavailable, no exception escapes, and the service keeps handling requests.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556725646
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557346699
+      }
+    ],
+    "8.10 Write `tests/property/test_health_transitions.py` for **Design Property 10**: any change in a component's availability between checks emits a health-changed trace event describing the transition.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556726649
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557347461
+      }
+    ],
+    "8.11 Write `tests/property/test_timestamps.py` for **Design Property 11**: every emitted trace event timestamp is timezone-aware UTC and round-trips through the store unchanged.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556727497
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557348107
+      }
+    ],
+    "8.12 Write `tests/property/test_truncated_incomplete.py` for **Design Property 12**: any stream ending without a normal completion marker yields a response marked incomplete.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556728271
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557348791
+      }
+    ],
+    "8.13 Write `tests/property/test_eval_gate_faithful.py` for **Design Property 13**: for any set of test outcomes and group scores with baselines, the verdict fails exactly when some test failed or some group scored below baseline, and the report names the failure.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796556731734
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557349584
+      }
+    ],
+    "8.14 **CP7 checkpoint.** Run `mellow-verify` and confirm all 13 properties execute with at least 100 examples each. Write the journal entry and `docs/evidence/m01-cp7-properties.md` recording example counts and any seed that surfaced a defect. Commit `checkpoint(m01): verify m01 correctness properties` and push.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557358528
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557832282
+      }
+    ],
+    "9.1 Implement `tools/benchmark_providers.py`: a credential-safe live runner that exercises each configured candidate (Groq, OpenRouter, NVIDIA, local Bionic or LM Studio) against the m01 routing scenarios with fictional prompts only, recording nothing that could identify the Owner and printing no key material. Marked `live` and excluded from the default suite.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796557832511
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796558137695
+      }
+    ],
+    "9.2 Confirm the local server's real interface: probe `LOCAL_BASE_URL` for the OpenAI-compatible chat endpoint, record the observed shape and port for Bionic, and correct configuration if it differs without changing the `ChatModel` contract.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796558138099
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796560511013
+      }
+    ],
+    "9.3 Run the benchmark and record results: per provider and model, tool-call correctness on the routing scenarios, first-token and completion latency, fallback behaviour and observed free-tier limits. Label every figure `live`, state the sample size, and record that a single run is a sample rather than a benchmark.": [
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796560511391
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796560734767
+      },
+      {
+        "executionId": "7c4caea6-5ad9-4822-85f9-640e16f09a37",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1796560743367
+      },
+      {
+        "executionId": "82471c20-3962-46fc-863d-035185c574a6",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797439343386
+      }
+    ],
+    "9.4 Select the initial brain model and fallback order from the recorded evidence and write the Decision Record resolving O4 and M1-D6, citing the real measurements. Update the default provider chains in configuration.": [
+      {
+        "executionId": "82471c20-3962-46fc-863d-035185c574a6",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797439351626
+      }
+    ],
+    "9.5 Run clean-install verification: fresh virtual environment, non-editable install from a clean checkout, `mellow-verify` offline with no credentials present, confirming the suite and the harness pass without network access.": [
+      {
+        "executionId": "82471c20-3962-46fc-863d-035185c574a6",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797439359499
+      }
+    ],
+    "9.6 **CP8 checkpoint and milestone verification.** Run the two-terminal manual acceptance scenario; write `docs/evidence/m01-acceptance.md` with every command, result, measurement, skipped check and known limitation; update the README to describe only verified m01 capabilities and state plainly that memory, vision, dashboard, avatar, voice and external actions are not implemented. Write the journal entry, commit `checkpoint(m01): qualify live providers and record m01 verification` and push. Report readiness for Owner review; do not mark the milestone accepted.": [
+      {
+        "executionId": "cd4ba726-b71b-4a1c-b7a5-3744fb94ad44",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797443172743
+      },
+      {
+        "executionId": "d7a49403-7d37-40ff-9d8b-9c7acfb6906d",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797443967487
+      },
+      {
+        "executionId": "d7a49403-7d37-40ff-9d8b-9c7acfb6906d",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797444201886
+      },
+      {
+        "executionId": "90e59871-3992-408c-bb6f-a921f437b3b3",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797444798750
+      },
+      {
+        "executionId": "90e59871-3992-408c-bb6f-a921f437b3b3",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797445109205
+      },
+      {
+        "executionId": "8996a232-e8b0-4b65-997f-98010ed15a10",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797445369019
+      },
+      {
+        "executionId": "8996a232-e8b0-4b65-997f-98010ed15a10",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797445702380
+      },
+      {
+        "executionId": "9506f968-44ca-465d-8146-820c57440af1",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797445912075
+      },
+      {
+        "executionId": "9506f968-44ca-465d-8146-820c57440af1",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797446270075
+      },
+      {
+        "executionId": "f3d89884-2897-46dc-90d0-a375fbf2c0fb",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797454168889
       }
     ]
   }

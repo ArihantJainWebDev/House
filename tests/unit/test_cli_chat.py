@@ -65,12 +65,46 @@ def run(client: FakeClient, inputs: list[str | BaseException]) -> Output:
     return output
 
 
-def test_incremental_text_preserves_order_and_newline_only_at_completion() -> None:
-    client = FakeClient({"hi": [{"kind": "text.delta", "text": "hel"}, {"kind": "text.delta", "text": "lo"}, {"kind": "completed", "finish_reason": "stop"}]})
+def test_completed_markdown_is_rendered_after_streaming_and_has_no_completion_marker() -> None:
+    client = FakeClient({"hi": [
+        {"kind": "text.delta", "text": "# Greeting" + chr(10) + chr(10) + "**hel"},
+        {"kind": "text.delta", "text": "lo** and `code`" + chr(10) + chr(10) + "- first" + chr(10) + "- second"},
+        {"kind": "completed", "finish_reason": "stop"},
+    ]})
     output = run(client, ["hi", EOFError()])
-    assert output.text.index("hel") < output.text.index("lo")
-    assert output.calls[0:2] == [("hel", ""), ("lo", "")]
-    assert "\n[completed: stop]" in output.text
+    assert "Greeting" in output.text
+    assert "hello" in output.text
+    assert "first" in output.text and "second" in output.text
+    assert "**" not in output.text and "`" not in output.text
+    assert "[completed: stop]" not in output.text
+
+
+def test_markdown_table_is_readable_text_and_wraps_to_terminal_width() -> None:
+    from mellow.interfaces import cli_chat
+
+    output = Output()
+    cli_chat._render_markdown(
+        chr(10).join([
+            "| Name | Status |",
+            "| --- | --- |",
+            "| alpha | complete |",
+            "| beta | a status value that is long enough to wrap |",
+        ]),
+        output,
+        width=40,
+    )
+    assert "Name" in output.text and "alpha" in output.text
+    assert "Status" in output.text and "complete" in output.text
+    assert "a status value" in output.text
+    assert "|" not in output.text
+    assert max(len(line) for line in output.text.splitlines()) <= 40
+
+
+def test_plain_text_response_remains_readable_without_markdown_markers() -> None:
+    client = FakeClient({"plain": [{"kind": "text.delta", "text": "plain response"}, {"kind": "completed"}]})
+    output = run(client, ["plain", EOFError()])
+    assert "plain response" in output.text
+    assert "[completed" not in output.text
 
 
 def test_failure_and_incomplete_leave_loop_ready_for_second_input() -> None:
@@ -136,9 +170,8 @@ def test_plain_output_and_source_are_interface_only() -> None:
     client = FakeClient({"x": [{"kind": "completed", "finish_reason": "stop"}]})
     output = run(client, ["x", EOFError()])
     source = Path(__file__).parents[2].joinpath("src/mellow/interfaces/cli_chat.py").read_text(encoding="utf-8")
-    assert "rich" not in source.lower()
     assert all(token not in source for token in ("ReasoningLoop", "ProviderLayer", "ToolRegistry", "Settings"))
-    assert "[completed: stop]" in output.text
+    assert "[completed: stop]" not in output.text
 
 
 def test_unexpected_client_failure_is_rendered_as_internal_error() -> None:

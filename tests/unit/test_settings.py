@@ -89,6 +89,25 @@ def test_malformed_env_line_is_reported_without_content(tmp_path: Path) -> None:
     assert "secretish" not in str(e)
 
 
+def test_settings_can_be_forwarded_to_a_core_process_without_file_access() -> None:
+    s = ok({
+        **TZ,
+        "MELLOW_CHAT_MODELS": "groq:chat-model,local:backup",
+        "MELLOW_EVALUATION_MODELS": "nvidia:eval-model",
+        "LOCAL_BASE_URL": "http://127.0.0.1:1234/v1",
+        "GROQ_API_KEY": FAKE_GROQ,
+    })
+
+    environment = s.process_environment()
+
+    assert environment["MELLOW_TIMEZONE"] == "Asia/Kolkata"
+    assert environment["MELLOW_CHAT_MODELS"] == "groq:chat-model,local:backup"
+    assert environment["MELLOW_EVALUATION_MODELS"] == "nvidia:eval-model"
+    assert environment["LOCAL_BASE_URL"] == "http://127.0.0.1:1234/v1"
+    assert environment["GROQ_API_KEY"] == FAKE_GROQ
+    assert "OPENROUTER_API_KEY" not in environment
+
+
 # --- timezone --------------------------------------------------------------------
 
 

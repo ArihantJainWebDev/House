@@ -128,7 +128,7 @@ def test_real_core_chat_and_trace_entry_modules_share_one_trace(tmp_path: Path) 
         assert chat.returncode == 0, chat_error
         expected = "[scripted demo] I received your message and traced the request."
         assert chat_output.count(expected) == 3
-        assert chat_output.count("[completed: stop]") == 3
+        assert "[completed: stop]" not in chat_output
         assert "[failed:" not in chat_output
         assert "> " in chat_output
 
@@ -157,7 +157,7 @@ def test_real_core_chat_and_trace_entry_modules_share_one_trace(tmp_path: Path) 
         assert all("provider_unavailable" not in line and "internal_error" not in line for line in observed)
         for trace_id in trace_ids:
             assert any(trace_id in line and "input.received" in line for line in observed)
-            assert any(trace_id in line and "reply.delta" in line for line in observed)
+            assert any(trace_id in line and "reply.streaming" in line for line in observed)
             assert any(trace_id in line and "reply.completed" in line for line in completed_lines)
     finally:
         for process in (chat, trace, core):
@@ -178,25 +178,32 @@ def test_real_core_chat_and_trace_entry_modules_share_one_trace(tmp_path: Path) 
             assert not artifact.exists()
 
 
-def test_real_mellow_entrypoint_rejects_production_without_provider(tmp_path: Path) -> None:
-    token = "no-provider-token"
-    store = tmp_path / "no-provider.sqlite3"
+def test_real_mellow_entrypoint_loads_project_env_and_starts_production(tmp_path: Path) -> None:
+    """A project .env supplies provider settings to the production Core child."""
+    token = "env-provider-token"
+    store = tmp_path / "env-provider.sqlite3"
     port = _free_port()
+    (tmp_path / ".env").write_text(
+        "MELLOW_TIMEZONE=UTC\n"
+        "MELLOW_CHAT_MODELS=local:fictional-smoke-model\n"
+        "LOCAL_BASE_URL=http://127.0.0.1:1234/v1\n",
+        encoding="utf-8",
+    )
     environment = _environment(token=token, store=store, port=port, mode="production")
     result = subprocess.run(
         [sys.executable, "-m", "mellow.interfaces.launcher", "--store", str(store), "--port", str(port)],
-        cwd=ROOT,
+        cwd=tmp_path,
         env=environment,
         input="",
         capture_output=True,
         text=True,
         timeout=15,
     )
-    assert result.returncode == 1
-    assert "no_chat_provider" in result.stderr
-    assert "configure MELLOW_CHAT_MODELS" in result.stderr
+    assert result.returncode == 0, result.stderr
+    assert "Core ready in production mode" in result.stdout
+    assert "no_chat_provider" not in result.stdout + result.stderr
     assert "cli_chat" not in result.stdout + result.stderr
     assert "cli_trace" not in result.stdout + result.stderr
-    assert not store.exists()
+    assert store.exists()
     assert not store.with_name(store.name + ".mellow.lock").exists()
     assert not store.with_suffix(".token").exists()

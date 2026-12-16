@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterable, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 from mellow.application.context_assembler import ContextAssembler
+from mellow.application.session import ConversationState
 from mellow.domain.providers.layer import ProviderLayer
 from mellow.domain.self_model.manifest import CapabilityManifest
 from mellow.domain.time_context import TimeContext, TimeContextProvider
@@ -81,19 +81,6 @@ class Cancelled:
 
 
 ReasoningEvent = TextDelta | ToolStarted | ToolFinished | Completed | Incomplete | Failed | Cancelled
-
-
-@dataclass(slots=True)
-class ConversationState:
-    """In-process session turns. It has no persistence or store access."""
-
-    turns: deque[Message] = field(default_factory=deque)
-
-    def append(self, message: Message) -> None:
-        self.turns.append(message)
-
-    def snapshot(self) -> tuple[Message, ...]:
-        return tuple(self.turns)
 
 
 TimeSource = TimeContextProvider | Callable[[], TimeContext | Any]
@@ -209,7 +196,7 @@ class ReasoningLoop:
             yield Failed("context_invalid_current", safe_message="The request is invalid.")
             return
         tools = self._available_tools(self._registry, manifest, available_tools)
-        turns = list(recent_turns)
+        turns = list(state.snapshot()) if state is not None else list(recent_turns)
         try:
             captured = self._capture_time()
             if isinstance(captured, Exception):

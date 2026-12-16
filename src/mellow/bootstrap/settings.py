@@ -92,6 +92,32 @@ class Settings:
     chat_models: tuple[ModelRef, ...] = ()
     evaluation_models: tuple[ModelRef, ...] = ()
 
+    def process_environment(self) -> dict[str, str]:
+        """Return validated settings for a Core subprocess environment.
+
+        The launcher loads the optional ``.env`` file in the parent process.
+        Uvicorn starts the Core in a child process with no env-file path, so
+        values that came only from that file must cross the process boundary.
+        """
+        values = {
+            "MELLOW_TIMEZONE": self.owner_timezone.key,
+            "MELLOW_BIND_HOST": self.bind_host,
+            "MELLOW_BIND_PORT": str(self.bind_port),
+            "MELLOW_CHAT_MODELS": ",".join(f"{ref.provider}:{ref.model}" for ref in self.chat_models),
+            "MELLOW_EVALUATION_MODELS": ",".join(f"{ref.provider}:{ref.model}" for ref in self.evaluation_models),
+        }
+        if self.local_base_url is not None:
+            values["LOCAL_BASE_URL"] = self.local_base_url
+        for name, secret in (
+            ("GROQ_API_KEY", self.groq_api_key),
+            ("OPENROUTER_API_KEY", self.openrouter_api_key),
+            ("NVIDIA_API_KEY", self.nvidia_api_key),
+        ):
+            if secret is not None:
+                values[name] = secret.reveal()
+        return values
+
+
 
 def _fail(message: str) -> Err[ConfigurationError]:
     return Err(ConfigurationError(message))
