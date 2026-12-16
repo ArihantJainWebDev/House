@@ -30,8 +30,8 @@ mellow-trace = "mellow.interfaces.cli_trace:main"
 mellow-verify = "mellow.verify:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
-include = ["mellow*"]
+where = ["src", "."]
+include = ["mellow*", "evals*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

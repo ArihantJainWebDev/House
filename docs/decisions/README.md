@@ -62,3 +62,4 @@ What this makes easy, what it makes hard, what it rules out, and what must chang
 | 0007 | The trace records the shape of a request, not the conversation text | 2026-12-05 | accepted |
 | 0008 | The Trace Store port lives in `domain/trace`, not in `ports` | 2026-12-05 | accepted |
 | 0010 | Defer final Chat quality review until real provider qualification | 2026-12-06 | accepted |
+| 0011 | Brain model selection — Groq `openai/gpt-oss-120b` | 2026-12-08 | accepted |
