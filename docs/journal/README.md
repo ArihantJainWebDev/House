@@ -699,7 +699,7 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 
 **Known limitations:** This recovery has **0 live provider samples / 0 scenarios**. It is a live qualification attempt, not a benchmark. No model ID was guessed, and no raw provider content was recorded.
 
-**Commit:** none yet; the final m01 engineering commit will include this entry. Branch `milestone/m01-brain`; pushed: pending repository-state check.
+**Commit:** none. Branch unchanged. Pushed: no.
 
 ## 2026-12-17 — m01 engineering closeout — Offline gate and interface regressions
 
@@ -734,4 +734,4 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 
 **Known limitations:** One Starlette/httpx deprecation warning remains in the offline suite. The Owner must still perform the manual two-terminal acceptance test; m01 is not accepted by this engineering closeout.
 
-**Commit:** none yet; the final m01 engineering commit will include this entry. Branch `milestone/m01-brain`; pushed: pending repository-state check.
+**Commit:** `b1285cb` on `milestone/m01-brain`; pushed: no (Owner review is required before the milestone checkpoint push).
