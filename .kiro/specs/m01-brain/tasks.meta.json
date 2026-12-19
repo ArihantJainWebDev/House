@@ -940,11 +940,6 @@
     ],
     "9.6 **CP8 checkpoint and milestone verification.** Run the two-terminal manual acceptance scenario; write `docs/evidence/m01-acceptance.md` with every command, result, measurement, skipped check and known limitation; update the README to describe only verified m01 capabilities and state plainly that memory, vision, dashboard, avatar, voice and external actions are not implemented. Write the journal entry, commit `checkpoint(m01): qualify live providers and record m01 verification` and push. Report readiness for Owner review; do not mark the milestone accepted.": [
       {
-        "executionId": "cd4ba726-b71b-4a1c-b7a5-3744fb94ad44",
-        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
-        "timestamp": 1797443172743
-      },
-      {
         "executionId": "d7a49403-7d37-40ff-9d8b-9c7acfb6906d",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797443967487
@@ -988,6 +983,11 @@
         "executionId": "f3d89884-2897-46dc-90d0-a375fbf2c0fb",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797454168889
+      },
+      {
+        "executionId": "f3d89884-2897-46dc-90d0-a375fbf2c0fb",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797455220383
       }
     ]
   }

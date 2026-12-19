@@ -356,7 +356,7 @@ Every checkpoint task also writes its guide, following `docs/user-testing/README
   - _Depends on: 9.4_
   - _Requirements: 1.1, 1.6, 2.1, 2.2_
 
-- [-] 9.6 **CP8 checkpoint and milestone verification.** Run the two-terminal manual acceptance scenario; write `docs/evidence/m01-acceptance.md` with every command, result, measurement, skipped check and known limitation; update the README to describe only verified m01 capabilities and state plainly that memory, vision, dashboard, avatar, voice and external actions are not implemented. Write the journal entry, commit `checkpoint(m01): qualify live providers and record m01 verification` and push. Report readiness for Owner review; do not mark the milestone accepted.
+- [x] 9.6 **CP8 checkpoint and milestone verification.** Run the two-terminal manual acceptance scenario; write `docs/evidence/m01-acceptance.md` with every command, result, measurement, skipped check and known limitation; update the README to describe only verified m01 capabilities and state plainly that memory, vision, dashboard, avatar, voice and external actions are not implemented. Write the journal entry, commit `checkpoint(m01): qualify live providers and record m01 verification` and push. Report readiness for Owner review; do not mark the milestone accepted.
   - _Depends on: 9.5, 8.14_
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 6.3, 6.4, 7.3, 9.4_
 
