@@ -251,3 +251,108 @@ def test_module_level_code_does_not_touch_environ() -> None:
     for node in top_level:
         for child in ast.walk(node):
             assert not (isinstance(child, ast.Attribute) and child.attr == "environ")
+
+
+# --- M02 settings ---------------------------------------------------------------
+
+
+def test_m02_defaults_are_local_and_typed() -> None:
+    s = ok(TZ)
+    assert s.store_path.is_absolute()
+    assert s.key_reference == "dpapi:mellow-memory"
+    assert s.backup_schedule == "daily"
+    assert s.backup_destinations == ()
+    assert s.extraction_retry_limit == 3
+    assert s.extraction_lease_duration_seconds == 300
+    assert s.retrieval_budget == 4096
+    assert s.benchmark_sizes == (1_000, 100_000, 1_000_000)
+    assert s.sensitivity_categories == ("credentials", "authentication", "private_identifiers")
+    assert s.provider_quota_thresholds == {"groq": 0.8, "openrouter": 0.8, "nvidia": 0.8}
+    assert s.local_model_fallback is None
+
+
+def test_m02_values_parse_and_forward_as_typed_settings(tmp_path: Path) -> None:
+    store = tmp_path / "memory.sqlite3"
+    destination = tmp_path / "backups"
+    s = ok(
+        {
+            **TZ,
+            "MELLOW_STORE_PATH": str(store),
+            "MELLOW_MEMORY_KEY_REFERENCE": "dpapi:owner-memory",
+            "MELLOW_BACKUP_SCHEDULE": "weekly",
+            "MELLOW_BACKUP_DESTINATIONS": str(destination),
+            "MELLOW_EXTRACTION_MAX_RETRIES": "7",
+            "MELLOW_EXTRACTION_LEASE_DURATION_SECONDS": "90",
+            "MELLOW_RETRIEVAL_TOKEN_BUDGET": "8192",
+            "MELLOW_BENCHMARK_SIZES": "1000, 100000",
+            "MELLOW_SENSITIVITY_CATEGORIES": "financial, owner_alias",
+            "MELLOW_PROVIDER_QUOTA_THRESHOLDS": "groq=80%, openrouter:0.9",
+            "MELLOW_LOCAL_MODEL_FALLBACK": "local:llama.cpp",
+        }
+    )
+    assert s.store_path == store
+    assert s.key_reference == "dpapi:owner-memory"
+    assert s.backup_schedule == "weekly"
+    assert s.backup_destinations == (destination,)
+    assert s.extraction_max_retries == 7
+    assert s.extraction_lease_seconds == 90
+    assert s.retrieval_token_budget == 8192
+    assert s.benchmark_sizes == (1000, 100000)
+    assert s.sensitivity_categories == ("financial", "owner_alias")
+    assert s.provider_quota_thresholds == {"groq": 0.8, "openrouter": 0.9}
+    assert s.local_model_fallback is not None
+    assert (s.local_model_fallback.provider, s.local_model_fallback.model) == ("local", "llama.cpp")
+    forwarded = s.process_environment()
+    assert forwarded["MELLOW_STORE_PATH"] == str(store)
+    assert forwarded["MELLOW_LOCAL_MODEL_FALLBACK"] == "local:llama.cpp"
+
+
+@pytest.mark.parametrize("name", ["MELLOW_STORE_PATH", "MELLOW_BACKUP_DESTINATIONS"])
+def test_m02_paths_reject_relative_and_traversal_values(name: str, tmp_path: Path) -> None:
+    for value in ("relative.sqlite3", str(tmp_path / ".." / "outside.sqlite3")):
+        error = err({**TZ, name: value})
+        assert name in error.safe_message
+        assert value not in str(error)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("MELLOW_RETRIEVAL_BUDGET", "0"),
+        ("MELLOW_RETRIEVAL_BUDGET", "-1"),
+        ("MELLOW_EXTRACTION_LEASE_SECONDS", "0"),
+        ("MELLOW_BENCHMARK_SIZES", "1000,0"),
+        ("MELLOW_PROVIDER_QUOTA_THRESHOLDS", "groq=1.1"),
+    ],
+)
+def test_m02_invalid_budgets_and_thresholds_are_rejected(name: str, value: str) -> None:
+    error = err({**TZ, name: value})
+    assert name in error.safe_message
+
+
+def test_m02_loopback_enforcement_remains_active_with_memory_settings(tmp_path: Path) -> None:
+    error = err(
+        {
+            **TZ,
+            "MELLOW_BIND_HOST": "0.0.0.0",
+            "MELLOW_STORE_PATH": str(tmp_path / "memory.sqlite3"),
+        }
+    )
+    assert "loopback only" in error.safe_message
+
+
+def test_m02_repr_and_diagnostics_hide_secret_values(tmp_path: Path) -> None:
+    key_reference = "owner-key-reference-that-must-not-render"
+    api_key = "fictional-api-secret-7f9e"
+    s = ok(
+        {
+            **TZ,
+            "GROQ_API_KEY": api_key,
+            "MELLOW_MEMORY_KEY_REFERENCE": key_reference,
+            "MELLOW_STORE_PATH": str(tmp_path / "memory.sqlite3"),
+        }
+    )
+    rendered = repr(s) + repr(s.diagnostics())
+    assert api_key not in rendered
+    assert key_reference not in rendered
+    assert "<redacted>" in rendered
