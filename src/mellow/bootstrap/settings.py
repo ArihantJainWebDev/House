@@ -13,7 +13,7 @@ from __future__ import annotations
 import ipaddress
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -24,6 +24,15 @@ from mellow.shared.types import Err, Ok, Result
 PROVIDERS: frozenset[str] = frozenset({"groq", "openrouter", "nvidia", "local"})
 DEFAULT_BIND_HOST = "127.0.0.1"
 DEFAULT_BIND_PORT = 8765
+DEFAULT_STORE_PATH = Path.home() / "AppData" / "Local" / "Mellow" / "store.sqlite3"
+DEFAULT_KEY_REFERENCE = "dpapi:mellow-memory"
+DEFAULT_BACKUP_SCHEDULE = "daily"
+DEFAULT_EXTRACTION_RETRY_LIMIT = 3
+DEFAULT_EXTRACTION_LEASE_SECONDS = 300
+DEFAULT_RETRIEVAL_BUDGET = 4096
+DEFAULT_BENCHMARK_SIZES = (1_000, 100_000, 1_000_000)
+DEFAULT_SENSITIVITY_CATEGORIES = ("credentials", "authentication", "private_identifiers")
+DEFAULT_QUOTA_THRESHOLDS = {"groq": 0.8, "openrouter": 0.8, "nvidia": 0.8}
 
 _MASK = "Secret(***)"
 _KNOWN_KEYS = (
@@ -36,6 +45,20 @@ _KNOWN_KEYS = (
     "MELLOW_TIMEZONE",
     "MELLOW_BIND_HOST",
     "MELLOW_BIND_PORT",
+    "MELLOW_STORE_PATH",
+    "MELLOW_MEMORY_KEY_REFERENCE",
+    "MELLOW_BACKUP_SCHEDULE",
+    "MELLOW_BACKUP_DESTINATIONS",
+    "MELLOW_EXTRACTION_RETRY_LIMIT",
+    "MELLOW_EXTRACTION_MAX_RETRIES",
+    "MELLOW_EXTRACTION_LEASE_SECONDS",
+    "MELLOW_EXTRACTION_LEASE_DURATION_SECONDS",
+    "MELLOW_RETRIEVAL_BUDGET",
+    "MELLOW_RETRIEVAL_TOKEN_BUDGET",
+    "MELLOW_BENCHMARK_SIZES",
+    "MELLOW_SENSITIVITY_CATEGORIES",
+    "MELLOW_PROVIDER_QUOTA_THRESHOLDS",
+    "MELLOW_LOCAL_MODEL_FALLBACK",
 )
 
 
@@ -88,9 +111,63 @@ class Settings:
     groq_api_key: Secret | None = None
     openrouter_api_key: Secret | None = None
     nvidia_api_key: Secret | None = None
-    local_base_url: str | None = None
+    local_base_url: str | None = field(default=None, repr=False)
     chat_models: tuple[ModelRef, ...] = ()
     evaluation_models: tuple[ModelRef, ...] = ()
+    store_path: Path = DEFAULT_STORE_PATH
+    key_reference: str = field(default=DEFAULT_KEY_REFERENCE, repr=False)
+    backup_schedule: str = DEFAULT_BACKUP_SCHEDULE
+    backup_destinations: tuple[Path, ...] = ()
+    extraction_retry_limit: int = DEFAULT_EXTRACTION_RETRY_LIMIT
+    extraction_lease_duration_seconds: int = DEFAULT_EXTRACTION_LEASE_SECONDS
+    retrieval_budget: int = DEFAULT_RETRIEVAL_BUDGET
+    benchmark_sizes: tuple[int, ...] = DEFAULT_BENCHMARK_SIZES
+    sensitivity_categories: tuple[str, ...] = DEFAULT_SENSITIVITY_CATEGORIES
+    provider_quota_thresholds: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_QUOTA_THRESHOLDS))
+    local_model_fallback: ModelRef | None = None
+
+    # Compatibility names make the settings vocabulary explicit at call sites
+    # without duplicating state in the dataclass.
+    @property
+    def memory_store_path(self) -> Path:
+        return self.store_path
+
+    @property
+    def extraction_max_retries(self) -> int:
+        return self.extraction_retry_limit
+
+    @property
+    def extraction_lease_seconds(self) -> int:
+        return self.extraction_lease_duration_seconds
+
+    @property
+    def retrieval_token_budget(self) -> int:
+        return self.retrieval_budget
+
+    @property
+    def quota_thresholds(self) -> dict[str, float]:
+        return dict(self.provider_quota_thresholds)
+
+    def diagnostics(self) -> dict[str, object]:
+        """Return startup diagnostics with secret-bearing values redacted."""
+        return {
+            "owner_timezone": self.owner_timezone.key,
+            "bind_host": self.bind_host,
+            "bind_port": self.bind_port,
+            "store_path": str(self.store_path),
+            "key_reference": "<redacted>",
+            "backup_schedule": self.backup_schedule,
+            "backup_destinations": tuple(str(path) for path in self.backup_destinations),
+            "extraction_retry_limit": self.extraction_retry_limit,
+            "extraction_lease_duration_seconds": self.extraction_lease_duration_seconds,
+            "retrieval_budget": self.retrieval_budget,
+            "benchmark_sizes": self.benchmark_sizes,
+            "sensitivity_categories": self.sensitivity_categories,
+            "provider_quota_thresholds": dict(self.provider_quota_thresholds),
+            "local_model_fallback": self.local_model_fallback,
+            "providers": tuple(ref.provider for ref in self.chat_models),
+            "api_keys": "<redacted>",
+        }
 
     def process_environment(self) -> dict[str, str]:
         """Return validated settings for a Core subprocess environment.
@@ -106,6 +183,41 @@ class Settings:
             "MELLOW_CHAT_MODELS": ",".join(f"{ref.provider}:{ref.model}" for ref in self.chat_models),
             "MELLOW_EVALUATION_MODELS": ",".join(f"{ref.provider}:{ref.model}" for ref in self.evaluation_models),
         }
+        m02_changed = (
+            self.store_path != DEFAULT_STORE_PATH
+            or self.key_reference != DEFAULT_KEY_REFERENCE
+            or self.backup_schedule != DEFAULT_BACKUP_SCHEDULE
+            or self.backup_destinations
+            or self.extraction_retry_limit != DEFAULT_EXTRACTION_RETRY_LIMIT
+            or self.extraction_lease_duration_seconds != DEFAULT_EXTRACTION_LEASE_SECONDS
+            or self.retrieval_budget != DEFAULT_RETRIEVAL_BUDGET
+            or self.benchmark_sizes != DEFAULT_BENCHMARK_SIZES
+            or self.sensitivity_categories != DEFAULT_SENSITIVITY_CATEGORIES
+            or self.provider_quota_thresholds != DEFAULT_QUOTA_THRESHOLDS
+            or self.local_model_fallback is not None
+        )
+        if m02_changed:
+            values.update(
+                {
+                    "MELLOW_STORE_PATH": str(self.store_path),
+                    "MELLOW_MEMORY_KEY_REFERENCE": self.key_reference,
+                    "MELLOW_BACKUP_SCHEDULE": self.backup_schedule,
+                    "MELLOW_BACKUP_DESTINATIONS": ",".join(str(path) for path in self.backup_destinations),
+                    "MELLOW_EXTRACTION_RETRY_LIMIT": str(self.extraction_retry_limit),
+                    "MELLOW_EXTRACTION_LEASE_SECONDS": str(self.extraction_lease_duration_seconds),
+                    "MELLOW_RETRIEVAL_BUDGET": str(self.retrieval_budget),
+                    "MELLOW_BENCHMARK_SIZES": ",".join(str(size) for size in self.benchmark_sizes),
+                    "MELLOW_SENSITIVITY_CATEGORIES": ",".join(self.sensitivity_categories),
+                    "MELLOW_PROVIDER_QUOTA_THRESHOLDS": ",".join(
+                        f"{provider}={threshold:g}"
+                        for provider, threshold in sorted(self.provider_quota_thresholds.items())
+                    ),
+                }
+            )
+            if self.local_model_fallback is not None:
+                values["MELLOW_LOCAL_MODEL_FALLBACK"] = (
+                    f"{self.local_model_fallback.provider}:{self.local_model_fallback.model}"
+                )
         if self.local_base_url is not None:
             values["LOCAL_BASE_URL"] = self.local_base_url
         for name, secret in (
@@ -224,6 +336,122 @@ def _secret(raw: str) -> Secret | None:
     return Secret(raw) if raw else None
 
 
+def _parse_safe_path(name: str, raw: str, default: Path) -> Result[Path, ConfigurationError]:
+    """Parse an absolute local path without exposing it in an error."""
+    value = raw.strip()
+    candidate = Path(value).expanduser() if value else default
+    if "\x00" in str(candidate) or not candidate.is_absolute():
+        return _fail(f"{name} must be an absolute local path")
+    if any(part == ".." for part in candidate.parts) or candidate == Path(candidate.anchor):
+        return _fail(f"{name} is not a safe local path")
+    return Ok(candidate)
+
+
+def _parse_path_list(name: str, raw: str) -> Result[tuple[Path, ...], ConfigurationError]:
+    if not raw.strip():
+        return Ok(())
+    paths: list[Path] = []
+    for item in raw.split(","):
+        if not item.strip():
+            return _fail(f"{name} contains an empty destination")
+        parsed = _parse_safe_path(name, item, Path.cwd())
+        if isinstance(parsed, Err):
+            return parsed
+        paths.append(parsed.value)
+    if len(set(paths)) != len(paths):
+        return _fail(f"{name} must not contain duplicate destinations")
+    return Ok(tuple(paths))
+
+
+def _parse_nonnegative_int(name: str, raw: str, default: int, *, maximum: int) -> Result[int, ConfigurationError]:
+    value = raw or str(default)
+    if not value.isascii() or not value.isdigit():
+        return _fail(f"{name} must be a non-negative integer")
+    parsed = int(value)
+    if parsed > maximum:
+        return _fail(f"{name} is outside the supported range")
+    return Ok(parsed)
+
+
+def _parse_positive_int(name: str, raw: str, default: int, *, maximum: int) -> Result[int, ConfigurationError]:
+    value = raw or str(default)
+    if not value.isascii() or not value.isdigit():
+        return _fail(f"{name} must be a positive integer")
+    parsed = int(value)
+    if not 1 <= parsed <= maximum:
+        return _fail(f"{name} must be between 1 and {maximum}")
+    return Ok(parsed)
+
+
+def _parse_positive_int_list(name: str, raw: str, default: tuple[int, ...], *, maximum: int) -> Result[tuple[int, ...], ConfigurationError]:
+    if not raw.strip():
+        return Ok(default)
+    values: list[int] = []
+    for item in raw.split(","):
+        parsed = _parse_positive_int(name, item.strip(), 0, maximum=maximum)
+        if isinstance(parsed, Err):
+            return parsed
+        values.append(parsed.value)
+    if len(set(values)) != len(values):
+        return _fail(f"{name} must not contain duplicate sizes")
+    return Ok(tuple(values))
+
+
+def _parse_categories(name: str, raw: str) -> Result[tuple[str, ...], ConfigurationError]:
+    if not raw.strip():
+        return Ok(DEFAULT_SENSITIVITY_CATEGORIES)
+    categories = tuple(item.strip().lower() for item in raw.split(","))
+    if any(not item or any(char.isspace() for char in item) for item in categories):
+        return _fail(f"{name} must contain non-empty category names")
+    if len(set(categories)) != len(categories):
+        return _fail(f"{name} must not contain duplicate categories")
+    return Ok(categories)
+
+
+def _parse_quota_thresholds(name: str, raw: str) -> Result[dict[str, float], ConfigurationError]:
+    if not raw.strip():
+        return Ok(dict(DEFAULT_QUOTA_THRESHOLDS))
+    thresholds: dict[str, float] = {}
+    for position, item in enumerate(raw.split(","), start=1):
+        provider, separator, value = item.strip().partition("=")
+        if not separator:
+            provider, separator, value = item.strip().partition(":")
+        provider = provider.strip().lower()
+        value = value.strip()
+        if not separator or provider not in PROVIDERS - {"local"}:
+            return _fail(f"{name} entry {position} is invalid")
+        try:
+            threshold = float(value[:-1]) / 100 if value.endswith("%") else float(value)
+        except ValueError:
+            return _fail(f"{name} entry {position} is invalid")
+        if not 0 < threshold <= 1:
+            return _fail(f"{name} entry {position} must be between 0 and 1")
+        if provider in thresholds:
+            return _fail(f"{name} must not contain duplicate providers")
+        thresholds[provider] = threshold
+    return Ok(thresholds)
+
+
+def _parse_backup_schedule(raw: str) -> Result[str, ConfigurationError]:
+    value = raw or DEFAULT_BACKUP_SCHEDULE
+    if value == "off":
+        value = "disabled"
+    if value not in {"disabled", "hourly", "daily", "weekly"}:
+        return _fail("MELLOW_BACKUP_SCHEDULE must be disabled, hourly, daily, or weekly")
+    return Ok(value)
+
+
+def _parse_local_fallback(raw: str) -> Result[ModelRef | None, ConfigurationError]:
+    if not raw:
+        return Ok(None)
+    parsed = _parse_chain("MELLOW_LOCAL_MODEL_FALLBACK", raw)
+    if isinstance(parsed, Err):
+        return parsed
+    if len(parsed.value) != 1 or parsed.value[0].provider != "local":
+        return _fail("MELLOW_LOCAL_MODEL_FALLBACK must be one local:model entry")
+    return Ok(parsed.value[0])
+
+
 def load_settings(
     env_file: Path | None, environ: Mapping[str, str]
 ) -> Result[Settings, ConfigurationError]:
@@ -260,6 +488,61 @@ def load_settings(
     if isinstance(evaluation, Err):
         return evaluation
 
+    store_path = _parse_safe_path("MELLOW_STORE_PATH", get("MELLOW_STORE_PATH"), DEFAULT_STORE_PATH)
+    if isinstance(store_path, Err):
+        return store_path
+    key_reference = get("MELLOW_MEMORY_KEY_REFERENCE") or DEFAULT_KEY_REFERENCE
+    if not key_reference or any(char.isspace() for char in key_reference) or "\x00" in key_reference:
+        return _fail("MELLOW_MEMORY_KEY_REFERENCE must be a non-empty reference without whitespace")
+    schedule = _parse_backup_schedule(get("MELLOW_BACKUP_SCHEDULE"))
+    if isinstance(schedule, Err):
+        return schedule
+    destinations = _parse_path_list("MELLOW_BACKUP_DESTINATIONS", get("MELLOW_BACKUP_DESTINATIONS"))
+    if isinstance(destinations, Err):
+        return destinations
+    retry_limit = _parse_nonnegative_int(
+        "MELLOW_EXTRACTION_RETRY_LIMIT",
+        get("MELLOW_EXTRACTION_RETRY_LIMIT") or get("MELLOW_EXTRACTION_MAX_RETRIES"),
+        DEFAULT_EXTRACTION_RETRY_LIMIT,
+        maximum=100,
+    )
+    if isinstance(retry_limit, Err):
+        return retry_limit
+    lease_seconds = _parse_positive_int(
+        "MELLOW_EXTRACTION_LEASE_SECONDS",
+        get("MELLOW_EXTRACTION_LEASE_SECONDS") or get("MELLOW_EXTRACTION_LEASE_DURATION_SECONDS"),
+        DEFAULT_EXTRACTION_LEASE_SECONDS,
+        maximum=86_400,
+    )
+    if isinstance(lease_seconds, Err):
+        return lease_seconds
+    retrieval_budget = _parse_positive_int(
+        "MELLOW_RETRIEVAL_BUDGET",
+        get("MELLOW_RETRIEVAL_BUDGET") or get("MELLOW_RETRIEVAL_TOKEN_BUDGET"),
+        DEFAULT_RETRIEVAL_BUDGET,
+        maximum=1_000_000,
+    )
+    if isinstance(retrieval_budget, Err):
+        return retrieval_budget
+    benchmark_sizes = _parse_positive_int_list(
+        "MELLOW_BENCHMARK_SIZES", get("MELLOW_BENCHMARK_SIZES"), DEFAULT_BENCHMARK_SIZES, maximum=10_000_000
+    )
+    if isinstance(benchmark_sizes, Err):
+        return benchmark_sizes
+    sensitivity_categories = _parse_categories(
+        "MELLOW_SENSITIVITY_CATEGORIES", get("MELLOW_SENSITIVITY_CATEGORIES")
+    )
+    if isinstance(sensitivity_categories, Err):
+        return sensitivity_categories
+    quota_thresholds = _parse_quota_thresholds(
+        "MELLOW_PROVIDER_QUOTA_THRESHOLDS", get("MELLOW_PROVIDER_QUOTA_THRESHOLDS")
+    )
+    if isinstance(quota_thresholds, Err):
+        return quota_thresholds
+    local_fallback = _parse_local_fallback(get("MELLOW_LOCAL_MODEL_FALLBACK"))
+    if isinstance(local_fallback, Err):
+        return local_fallback
+
     return Ok(
         Settings(
             owner_timezone=timezone.value,
@@ -271,6 +554,17 @@ def load_settings(
             local_base_url=base_url.value,
             chat_models=chat.value,
             evaluation_models=evaluation.value,
+            store_path=store_path.value,
+            key_reference=key_reference,
+            backup_schedule=schedule.value,
+            backup_destinations=destinations.value,
+            extraction_retry_limit=retry_limit.value,
+            extraction_lease_duration_seconds=lease_seconds.value,
+            retrieval_budget=retrieval_budget.value,
+            benchmark_sizes=benchmark_sizes.value,
+            sensitivity_categories=sensitivity_categories.value,
+            provider_quota_thresholds=quota_thresholds.value,
+            local_model_fallback=local_fallback.value,
         )
     )
 
