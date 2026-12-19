@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-17
 - **Milestone:** m01-brain
-- **Status:** Ready for Owner review (not yet accepted)
+- **Status:** Owner-accepted
 - **Requirements covered:** All m01 requirements (1–10)
 
 ## Executive Summary

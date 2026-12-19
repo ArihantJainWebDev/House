@@ -1,163 +1,200 @@
 # Mellow
 
-Mellow is a local-first AI assistant brain built with a layered architecture, property-based testing, and an epoch-style evaluation harness.
+<p align="center">
+  <strong>A local-first AI assistant brain with one reasoning path, honest capabilities, and a live trace.</strong>
+</p>
 
-## m01-brain (Current Milestone)
+<p align="center">
+  <a href="https://github.com/ArihantJainWebDev/House/actions/workflows/verify.yml"><img src="https://github.com/ArihantJainWebDev/House/actions/workflows/verify.yml/badge.svg?branch=main" alt="Verification status"></a>
+  <a href="https://github.com/ArihantJainWebDev/House/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.12%2B-3776AB.svg" alt="Python 3.12+"></a>
+</p>
 
-m01-brain is the foundation milestone. It delivers:
+Mellow is a local-first AI assistant foundation. It uses one Core Service, one Reasoning Loop, a replaceable OpenAI-compatible provider layer, and a second terminal that shows how each reply was produced.
 
-- **Streaming conversation** through a single Reasoning Loop
-- **Free model access** through a replaceable Provider Layer (Groq `openai/gpt-oss-120b` selected)
-- **Live two-terminal trace** showing the processing path in real time
-- **Generated Capability Manifest** — Mellow knows his own capabilities
-- **Component health reporting** with graceful degradation
-- **Time awareness** with configurable Owner timezone
-- **Build-gated evaluation** — every build runs architecture checks, tests, and scenarios
+> **Current status:** M01 Brain is Owner-accepted and merged to [`main`](https://github.com/ArihantJainWebDev/House/tree/main).
 
-## What m01 Does NOT Include
+## M01 at a glance
 
-The following features are explicitly out of scope for m01 and planned for future milestones:
+- **Streaming conversation** through one Reasoning Loop
+- **Same-session context** with isolated Chat sessions
+- **Groq integration** using `openai/gpt-oss-120b`
+- **Capability Manifest** generated from registered features
+- **Honest capability boundaries** for unavailable and nonexistent tools
+- **Live Trace terminal** with readable phases, latency, token usage, and outcomes
+- **SQLite trace persistence and replay** with redaction
+- **Component health reporting** and graceful degradation
+- **Timezone-aware replies** configured for the Owner
+- **Offline evaluation and property-based verification** on every build
 
-- **Memory:** No persistent conversation history or personal memory extraction
-- **Vision:** Screen capability reports unavailable; no screenshot capture
-- **Dashboard:** No web UI
-- **Avatar:** No desktop ghost overlay
-- **Voice:** No speech recognition or synthesis
-- **External actions:** No browser or OS automation
+![Mellow M01 terminal preview](docs/assets/m01-terminal-preview.svg)
 
-## Quick Start
+*Illustrative preview of the two-terminal experience. The verified manual results are in the [M01 acceptance report](docs/evidence/m01-acceptance.md).*
+
+## Architecture
+
+![Mellow M01 architecture](docs/assets/m01-architecture.svg)
+
+Every request follows the same path:
+
+```mermaid
+flowchart LR
+    U[Owner message] --> C[Chat terminal]
+    C --> API[Loopback Core API]
+    API --> R[Single Reasoning Loop]
+    R --> CT[Context + Capability Manifest]
+    CT --> M[Groq model]
+    M --> O[Streaming reply]
+    R --> T[Readable Trace terminal]
+    R --> S[(SQLite trace store)]
+```
+
+The architecture is intentionally small: interfaces render, the Core Service owns behavior, and adapters implement provider and storage ports.
+
+```text
+interfaces → application → domain → ports → shared
+```
+
+- **interfaces:** HTTP API, Chat CLI, Trace CLI, launcher
+- **application:** Reasoning Loop and context assembly
+- **domain:** tooling, self-model, trace, health, provider decisions
+- **ports:** ChatModel, Tool, TraceSink, Clock, HealthCheck
+- **adapters:** OpenAI-compatible HTTP provider, SQLite store, system clock
+- **bootstrap:** settings, wiring, and feature registration
+
+The domain layer never imports adapters. The rule is enforced by import-linter.
+
+## Try it locally
 
 ### Prerequisites
 
-- Python 3.12+
-- A Groq API key (free tier: 200K tokens/day)
+- Python 3.12 or newer
+- A free Groq API key
+- Windows, Linux, or macOS with a supported Python environment
 
-### Installation
+### Install
 
-```bash
-# Clone the repository
-git clone <repository-url>
-cd house
-
-# Create virtual environment
+```powershell
+git clone https://github.com/ArihantJainWebDev/House.git
+cd House
 python -m venv .venv
-.venv\Scripts\activate  # Windows
-# source .venv/bin/activate  # Linux/macOS
-
-# Install with dev dependencies
+.venv\Scripts\activate
 pip install ".[dev]"
 ```
 
-### Configuration
+On Linux or macOS:
 
-Create a `.env` file in the project root:
+```bash
+source .venv/bin/activate
+pip install ".[dev]"
+```
+
+### Configure
+
+Create `.env` in the repository root. Never commit it.
 
 ```env
 MELLOW_CHAT_MODELS=groq:openai/gpt-oss-120b
 GROQ_API_KEY=your_groq_api_key_here
-MELLOW_TIMEZONE=America/New_York
+MELLOW_TIMEZONE=Asia/Kolkata
 ```
 
 ### Run
 
-```bash
-# Launch Mellow (opens two terminals: Chat and Trace)
+```powershell
 mellow
+```
 
-# Run offline verification (no credentials needed)
+Mellow opens one Chat terminal and one Trace terminal. Type a message in Chat and watch the request phases appear in Trace.
+
+Useful commands:
+
+```powershell
 mellow-verify
-
-# Replay a trace
 mellow-trace --trace <trace-id>
 ```
 
-## Architecture
+`mellow-verify` runs offline and does not require credentials.
 
-Mellow follows a strict layered architecture enforced by import-linter:
+## What the Trace shows
 
-```
-interfaces → application → domain → ports → shared
-```
+A readable Trace request looks like this:
 
-- **interfaces:** HTTP API, CLI, launcher
-- **application:** Reasoning loop, context assembler
-- **domain:** Self model, tooling, trace, health
-- **ports:** ChatModel, Tool, TraceSink, Clock, HealthCheck
-- **adapters:** HTTP provider, SQLite store, system clock
-- **bootstrap:** Settings, wiring, feature registry
-
-The domain layer never imports adapters; only bootstrap names concrete implementations.
-
-## Testing
-
-Mellow uses multiple testing layers:
-
-| Layer | Tool | Purpose |
-| --- | --- | --- |
-| Unit | pytest | Individual component behavior |
-| Property | Hypothesis (≥100 examples) | Invariants across generated inputs |
-| Contract | pytest per port | Adapters satisfy port protocols |
-| Integration | pytest, temp SQLite | End-to-end flows |
-| Architecture | import-linter | Layer and isolation rules |
-| Evaluation | Scenario runner | Routing and trace behavior |
-
-Run all offline checks:
-
-```bash
-mellow-verify
+```text
+REQUEST  7b1364a2  input=36 chars
+CONTEXT  messages=4  tokens≈375/4096  tools=1
+REPLY    streaming...
+MODEL    groq/openai/gpt-oss-120b  completed  first=620ms
+         total=497ms  tokens=398+99  fallback=false
+REPLY    completed  chars=127  chunks=31
 ```
 
-## Project Structure
+Trace output contains structure and diagnostics, not response text, API keys, or raw provider bodies.
 
-```
-house/
-├── src/mellow/          # Source code
-│   ├── interfaces/      # API, CLI, launcher
-│   ├── application/     # Reasoning loop, context
-│   ├── domain/          # Self model, tooling, trace
-│   ├── ports/           # Protocols
-│   ├── adapters/        # HTTP, SQLite, clock
-│   ├── bootstrap/       # Settings, wiring
-│   ├── features/        # Capability status, screen stub
+## Capability boundaries
+
+Mellow currently reports:
+
+| Capability | Status |
+| --- | --- |
+| `capability_status` | Available |
+| `screen_observation` | Unavailable: not implemented |
+| Permanent memory | Not implemented in M01 |
+| Dashboard | Not implemented in M01 |
+| Voice and avatar | Not implemented in M01 |
+| External actions | Not implemented in M01 |
+
+Mellow should never claim to see the Owner's screen or perform actions that are not registered capabilities.
+
+## What M01 does not include
+
+- Permanent memory across restarts
+- A dashboard or web UI
+- Screen vision or screenshot capture
+- An avatar or desktop overlay
+- Voice recognition or speech synthesis
+- Browser, filesystem, terminal, or other external actions
+- Automatic provider fallback in the selected production configuration
+
+These are future milestones, not hidden capabilities.
+
+## Verification
+
+The final M01 offline gate passed with:
+
+- Architecture: **6 contracts kept, 0 broken**
+- Tests: **1460 passed, 2 skipped, 10 deselected**
+- Evaluation: **overall score 1.000, verdict PASS**
+- Focused engineering regression suite: **106 passed**
+- Property-based checks: **13 properties, at least 100 examples each**
+
+See the full [acceptance report](docs/evidence/m01-acceptance.md), [engineering decisions](docs/decisions/), and [evidence index](docs/evidence/README.md).
+
+## Project structure
+
+```text
+House/
+├── src/mellow/          # Core Service and interfaces
+│   ├── interfaces/      # API, Chat CLI, Trace CLI, launcher
+│   ├── application/     # Reasoning Loop and context
+│   ├── domain/          # Self model, tooling, trace, health
+│   ├── ports/           # Protocols and contracts
+│   ├── adapters/        # HTTP, SQLite, and clock adapters
+│   ├── bootstrap/       # Settings and wiring
+│   ├── features/        # Capability status and screen stub
 │   └── shared/          # Types, errors, IDs
-├── tests/               # Test suites
-│   ├── unit/
-│   ├── property/
-│   ├── contract/
-│   ├── integration/
-│   └── architecture/
-├── evals/               # Evaluation harness
-│   └── scenarios/       # m01 scenarios and baselines
-├── docs/                # Documentation
-│   ├── decisions/       # Decision records
-│   └── evidence/        # Checkpoint evidence
-└── .env                 # Configuration (not committed)
+├── tests/               # Unit, property, contract, integration, architecture
+├── evals/               # Scenario runner and baselines
+├── docs/                # Decisions, evidence, visuals, and user guides
+└── tools/               # Verification and qualification utilities
 ```
 
-## Verified Properties
+## Roadmap
 
-m01 is verified by 13 property-based tests:
-
-1. **Fallback selects the first healthy provider**
-2. **Errors never leak secrets**
-3. **Every model call is traced with metadata**
-4. **Trace events are ordered and well-formed**
-5. **Replay reproduces the emitted trace**
-6. **Offered tools equal the available manifest capabilities**
-7. **Unavailable capabilities remain known**
-8. **Tool invocations are fully traced**
-9. **Health failures degrade safely**
-10. **Availability transitions are traced**
-11. **Trace timestamps are timezone-aware UTC and stable**
-12. **Truncated streams are marked incomplete**
-13. **The evaluation gate is faithful**
-
-## Decision Records
-
-Significant decisions are recorded in `docs/decisions/`:
-
-- **0011:** Brain model selection — Groq `openai/gpt-oss-120b`
+- **M01 Brain:** accepted and merged
+- **M02 Memory:** fresh local permanent memory, versioning, private mode, retrieval, encryption, backups, and offline behavior
+- **Later:** dashboard, vision, voice, avatar, and permissioned external actions
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).

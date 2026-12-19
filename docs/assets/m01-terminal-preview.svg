@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+  <title id="title">Mellow M01 terminal preview</title>
+  <desc id="desc">Illustrative preview of the Chat and Trace terminals showing a readable response and compact trace phases.</desc>
+  <rect width="1200" height="600" rx="24" fill="#0b1020"/>
+  <rect x="28" y="28" width="548" height="544" rx="14" fill="#111827" stroke="#334155"/>
+  <rect x="604" y="28" width="568" height="544" rx="14" fill="#0f172a" stroke="#334155"/>
+  <circle cx="54" cy="54" r="6" fill="#fb7185"/><circle cx="74" cy="54" r="6" fill="#fbbf24"/><circle cx="94" cy="54" r="6" fill="#34d399"/>
+  <circle cx="630" cy="54" r="6" fill="#fb7185"/><circle cx="650" cy="54" r="6" fill="#fbbf24"/><circle cx="670" cy="54" r="6" fill="#34d399"/>
+  <text x="125" y="59" fill="#94a3b8" font-family="Segoe UI,Arial,sans-serif" font-size="14">Mellow · Chat</text>
+  <text x="700" y="59" fill="#94a3b8" font-family="Segoe UI,Arial,sans-serif" font-size="14">Mellow · Trace</text>
+  <g font-family="Consolas,monospace" font-size="15">
+    <text x="52" y="112" fill="#93c5fd">&gt; What is my name and what do I study?</text>
+    <text x="52" y="156" fill="#f8fafc">Your name is Arihant Jain.</text>
+    <text x="52" y="185" fill="#f8fafc">You study B.Tech CSE with an AI</text>
+    <text x="52" y="214" fill="#f8fafc">specialization.</text>
+    <text x="52" y="270" fill="#64748b">&gt; </text>
+    <text x="52" y="327" fill="#64748b">Readable output:</text>
+    <text x="52" y="356" fill="#a7f3d0">no raw Markdown markers</text>
+    <text x="52" y="385" fill="#a7f3d0">no secret values</text>
+    <text x="52" y="414" fill="#a7f3d0">session context preserved</text>
+  </g>
+  <g font-family="Consolas,monospace" font-size="14">
+    <text x="632" y="110" fill="#60a5fa">REQUEST  7b1364a2  input=36 chars</text>
+    <text x="632" y="150" fill="#c4b5fd">CONTEXT  messages=4  tokens≈375/4096</text>
+    <text x="632" y="190" fill="#c4b5fd">MANIFEST tools=1  available=1</text>
+    <text x="632" y="248" fill="#fbbf24">REPLY    streaming...</text>
+    <text x="632" y="306" fill="#a78bfa">MODEL    groq/openai/gpt-oss-120b</text>
+    <text x="632" y="336" fill="#a7f3d0">         completed  first=620ms</text>
+    <text x="632" y="366" fill="#a7f3d0">         total=497 tokens=398+99</text>
+    <text x="632" y="424" fill="#34d399">REPLY    completed  chars=127</text>
+    <text x="632" y="454" fill="#94a3b8">         chunks=31  trace stored</text>
+    <text x="632" y="520" fill="#64748b">Illustrative M01 terminal layout</text>
+  </g>
+</svg>

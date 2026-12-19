@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+  <title id="title">Mellow M01 architecture</title>
+  <desc id="desc">A local Chat terminal and Trace terminal connect to one Core Service. The Core Service runs a reasoning loop, provider layer, capability manifest, and SQLite trace store.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#101827"/><stop offset="1" stop-color="#1d2940"/></linearGradient>
+    <linearGradient id="core" x1="0" x2="1"><stop stop-color="#7c3aed"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#020617" flood-opacity=".35"/></filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#93c5fd"/></marker>
+  </defs>
+  <rect width="1200" height="620" rx="28" fill="url(#bg)"/>
+  <text x="60" y="66" fill="#f8fafc" font-family="Segoe UI,Arial,sans-serif" font-size="30" font-weight="700">Mellow M01 · one brain, two views</text>
+  <text x="60" y="99" fill="#cbd5e1" font-family="Segoe UI,Arial,sans-serif" font-size="16">Local-first chat with a readable live trace and honest capability boundaries</text>
+
+  <g filter="url(#shadow)">
+    <rect x="65" y="175" width="245" height="116" rx="18" fill="#172554" stroke="#60a5fa" stroke-width="2"/>
+    <text x="95" y="216" fill="#bfdbfe" font-family="Segoe UI,Arial,sans-serif" font-size="18" font-weight="700">Chat terminal</text>
+    <text x="95" y="245" fill="#e0f2fe" font-family="Consolas,monospace" font-size="14">conversation + streaming</text>
+    <text x="95" y="270" fill="#93c5fd" font-family="Consolas,monospace" font-size="13">session context</text>
+
+    <rect x="65" y="350" width="245" height="116" rx="18" fill="#172554" stroke="#60a5fa" stroke-width="2"/>
+    <text x="95" y="391" fill="#bfdbfe" font-family="Segoe UI,Arial,sans-serif" font-size="18" font-weight="700">Trace terminal</text>
+    <text x="95" y="420" fill="#e0f2fe" font-family="Consolas,monospace" font-size="14">phases + diagnostics</text>
+    <text x="95" y="445" fill="#93c5fd" font-family="Consolas,monospace" font-size="13">tokens · latency · outcome</text>
+  </g>
+
+  <line x1="310" y1="233" x2="420" y2="280" stroke="#93c5fd" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="310" y1="408" x2="420" y2="340" stroke="#93c5fd" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="330" y="300" fill="#bfdbfe" font-family="Segoe UI,Arial,sans-serif" font-size="13">HTTP + WebSocket</text>
+
+  <g filter="url(#shadow)">
+    <rect x="420" y="155" width="365" height="310" rx="22" fill="url(#core)"/>
+    <text x="465" y="203" fill="#fff" font-family="Segoe UI,Arial,sans-serif" font-size="24" font-weight="700">Core Service</text>
+    <text x="465" y="232" fill="#dbeafe" font-family="Segoe UI,Arial,sans-serif" font-size="15">loopback-only · authenticated launch</text>
+    <rect x="465" y="262" width="275" height="48" rx="12" fill="#111827" fill-opacity=".62"/>
+    <text x="485" y="292" fill="#f8fafc" font-family="Consolas,monospace" font-size="15">single Reasoning Loop</text>
+    <rect x="465" y="325" width="128" height="54" rx="12" fill="#111827" fill-opacity=".62"/>
+    <text x="480" y="357" fill="#f8fafc" font-family="Segoe UI,Arial,sans-serif" font-size="14">Capabilities</text>
+    <rect x="612" y="325" width="128" height="54" rx="12" fill="#111827" fill-opacity=".62"/>
+    <text x="631" y="357" fill="#f8fafc" font-family="Segoe UI,Arial,sans-serif" font-size="14">Health</text>
+    <rect x="465" y="395" width="275" height="44" rx="12" fill="#111827" fill-opacity=".62"/>
+    <text x="485" y="423" fill="#f8fafc" font-family="Consolas,monospace" font-size="14">context · tools · trace</text>
+  </g>
+
+  <line x1="785" y1="310" x2="900" y2="220" stroke="#93c5fd" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="785" y1="365" x2="900" y2="440" stroke="#93c5fd" stroke-width="3" marker-end="url(#arrow)"/>
+  <g filter="url(#shadow)">
+    <rect x="900" y="155" width="235" height="116" rx="18" fill="#172554" stroke="#a78bfa" stroke-width="2"/>
+    <text x="930" y="197" fill="#ddd6fe" font-family="Segoe UI,Arial,sans-serif" font-size="18" font-weight="700">Groq provider</text>
+    <text x="930" y="226" fill="#e0e7ff" font-family="Consolas,monospace" font-size="13">openai/gpt-oss-120b</text>
+    <text x="930" y="250" fill="#c4b5fd" font-family="Segoe UI,Arial,sans-serif" font-size="13">streaming model calls</text>
+
+    <rect x="900" y="385" width="235" height="116" rx="18" fill="#172554" stroke="#34d399" stroke-width="2"/>
+    <text x="930" y="427" fill="#a7f3d0" font-family="Segoe UI,Arial,sans-serif" font-size="18" font-weight="700">SQLite trace store</text>
+    <text x="930" y="456" fill="#d1fae5" font-family="Consolas,monospace" font-size="13">append-only events</text>
+    <text x="930" y="480" fill="#6ee7b7" font-family="Segoe UI,Arial,sans-serif" font-size="13">replay + redaction</text>
+  </g>
+  <text x="60" y="570" fill="#94a3b8" font-family="Segoe UI,Arial,sans-serif" font-size="14">M01 scope: no permanent memory, dashboard, vision, voice, avatar, or external actions yet.</text>
+</svg>
