@@ -1,0 +1,91 @@
+{
+  "candidates": [
+    {
+      "availability_reason": null,
+      "failures": [],
+      "measurements": {
+        "authorized_round_trip": {
+          "latency_ms": 12.721,
+          "pass": true,
+          "sample_count": 1
+        },
+        "backup_restore": {
+          "content_round_trip": true,
+          "latency_ms": 10.232,
+          "pass": true,
+          "restored_rows": 66,
+          "schema_version": 2
+        },
+        "copied_database_plaintext_resistance": {
+          "copied_database_contains_plaintext_marker": false,
+          "pass": true,
+          "wrong_key_rejected": true
+        },
+        "interruption_recovery": {
+          "child_exit_code": 1,
+          "committed_baseline_preserved": true,
+          "integrity_check": true,
+          "interrupted_write_rolled_back": true,
+          "pass": true
+        },
+        "local_latency": {
+          "max": 12.964,
+          "min": 8.555,
+          "p50": 9.134,
+          "p95": 10.999,
+          "pass": true,
+          "sample_count": 25,
+          "unit": "milliseconds",
+          "warmup_count": 3
+        },
+        "migration": {
+          "latency_ms": 2.988,
+          "pass": true,
+          "rows_preserved": 66,
+          "schema_version": 2
+        }
+      },
+      "name": "application_aes_gcm",
+      "status": "pass"
+    },
+    {
+      "availability_reason": "python_sqlcipher_binding_unavailable",
+      "failures": [],
+      "measurements": {
+        "authorized_round_trip": null,
+        "backup_restore": null,
+        "copied_database_plaintext_resistance": null,
+        "interruption_recovery": null,
+        "local_latency": null,
+        "migration": null
+      },
+      "name": "sqlcipher",
+      "status": "unavailable"
+    }
+  ],
+  "configuration": {
+    "content": "generated fictional memory values; values are not included in this report",
+    "dataset_records": 64,
+    "latency_sample_count": 25,
+    "seed": 20261202,
+    "warmup_count": 3
+  },
+  "decision": {
+    "basis": "only protected-key candidate was available and passed all required checks",
+    "comparison_status": "not_comparable_sqlcipher_unavailable",
+    "selected": "application_aes_gcm"
+  },
+  "fictional_generated_data": true,
+  "kind": "m02-o1-encryption-benchmark",
+  "machine": {
+    "architecture": "AMD64",
+    "os": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "python": "3.13.17",
+    "python_implementation": "CPython",
+    "sqlcipher_binding": "unavailable",
+    "sqlite": "3.50.4"
+  },
+  "network_used": false,
+  "schema_version": 1
+}
