@@ -7,19 +7,27 @@ adapters selected by bootstrap.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
+from mellow.memory.errors import MemoryFailure
 from mellow.memory.types import (
     Exchange,
     ExchangeId,
+    ExtractionJob,
+    ExtractionJobId,
     MemoryHit,
     MemoryQuery,
     MemoryRecord,
+    MemorySource,
     MemoryVersion,
     RecordId,
+    SourceId,
 )
+from mellow.shared.types import Result
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,19 +60,85 @@ class ExportManifest:
 class MemoryStore(Protocol):
     """Canonical source-of-truth boundary for exchanges and memory records."""
 
-    def append_exchange(self, exchange: Exchange) -> ExchangeId: ...
+    @property
+    def store_reference(self) -> str: ...
 
-    def append_record(self, record: MemoryRecord) -> RecordId: ...
+    def append_exchange(self, exchange: Exchange) -> Result[ExchangeId, MemoryFailure]: ...
 
-    def supersede(self, record_id: RecordId, version: MemoryVersion) -> None: ...
+    def append_source(self, source: MemorySource) -> Result[SourceId, MemoryFailure]: ...
 
-    def query(self, query: MemoryQuery) -> list[MemoryHit]: ...
+    def enqueue_extraction(
+        self,
+        exchange_id: ExchangeId,
+        job_id: ExtractionJobId,
+        queued_at: datetime,
+    ) -> Result[ExtractionJob, MemoryFailure]: ...
 
-    def forget(self, selector: ForgetSelector) -> None: ...
+    def append_record(
+        self,
+        record: MemoryRecord,
+        *,
+        source: MemorySource | None = None,
+        version: MemoryVersion | None = None,
+    ) -> Result[RecordId, MemoryFailure]: ...
 
-    def export(self, destination: Path) -> ExportManifest: ...
+    def supersede(
+        self, record_id: RecordId, version: MemoryVersion
+    ) -> Result[None, MemoryFailure]: ...
 
-    def reset(self, confirmation: ResetConfirmation) -> None: ...
+    def query(self, query: MemoryQuery) -> Result[list[MemoryHit], MemoryFailure]: ...
+
+    def list_versions(
+        self, record_id: RecordId
+    ) -> Result[list[MemoryVersion], MemoryFailure]: ...
+
+    def get_source(self, source_id: SourceId) -> Result[MemorySource, MemoryFailure]: ...
+
+    def forget(self, selector: ForgetSelector) -> Result[None, MemoryFailure]: ...
+
+    def export(self, destination: Path) -> Result[ExportManifest, MemoryFailure]: ...
+
+    def reset(self, confirmation: ResetConfirmation) -> Result[None, MemoryFailure]: ...
+
+    # Durable extraction-worker lifecycle.  These operations are implemented
+    # by the canonical store so claiming, derived-record writes, hooks, and job
+    # completion can share one SQLite transaction.
+    def recover_expired_extraction_leases(
+        self, now: datetime
+    ) -> Result[int, MemoryFailure]: ...
+
+    def claim_extraction(
+        self, worker_id: str, now: datetime, lease_duration: timedelta
+    ) -> Result[ExtractionJob | None, MemoryFailure]: ...
+
+    def release_extraction(
+        self, job_id: ExtractionJobId, worker_id: str, now: datetime
+    ) -> Result[None, MemoryFailure]: ...
+
+    def schedule_extraction_retry(
+        self,
+        job_id: ExtractionJobId,
+        worker_id: str,
+        now: datetime,
+        next_attempt_at: datetime,
+        failure_code,
+        dead_letter: bool = False,
+    ) -> Result[ExtractionJob, MemoryFailure]: ...
+
+    def load_exchange(self, exchange_id: ExchangeId) -> Result[Exchange, MemoryFailure]: ...
+
+    def commit_extraction(
+        self,
+        job_id: ExtractionJobId,
+        worker_id: str,
+        exchange: Exchange,
+        records: list[MemoryRecord],
+        sources: list[MemorySource],
+        now: datetime,
+        *,
+        index_hook: Callable[[object, tuple[MemoryRecord, ...]], None] | None = None,
+        profile_hook: Callable[[object, tuple[MemoryRecord, ...]], None] | None = None,
+    ) -> Result[int, MemoryFailure]: ...
 
 
 class MemoryExtractor(Protocol):

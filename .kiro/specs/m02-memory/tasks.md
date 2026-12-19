@@ -63,59 +63,59 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
   - _Depends on:_ 1.2, 1.4
   - _Requirements:_ 1.6, 2.6, 3.1, 5.3, 5.4, 5.5
 
-- [-] 1.6 **CP0 checkpoint.** Run the offline architecture and test suite, confirm a deliberate forbidden adapter import fails and is then removed, confirm no task or source references earlier-Mellow import functionality, write `docs/evidence/m02-cp0-foundation.md` from real output, commit `checkpoint(m02): establish memory foundation`, and push.
+- [x] 1.6 **CP0 checkpoint.** Run the offline architecture and test suite, confirm a deliberate forbidden adapter import fails and is then removed, confirm no task or source references earlier-Mellow import functionality, write `docs/evidence/m02-cp0-foundation.md` from real output, commit `checkpoint(m02): establish memory foundation`, and push.
   - _Depends on:_ 1.5
   - _Requirements:_ 1.6, 2.6, 5.3, 5.4
 
 ### 2. SQLite schema, migrations, append-only records, and encryption (CP1)
 
-- [~] 2.1 Implement the SQLite migration runner and fresh M02 schema with WAL, foreign keys, immediate transactions, schema-version tracking, and tables for exchanges, memory records, immutable memory versions, sources, profile projections, topic state, extraction jobs, quota ledger, and backup metadata. Add indexes for lifecycle, subject, source, topic, recency, and retrieval metadata.
+- [x] 2.1 Implement the SQLite migration runner and fresh M02 schema with WAL, foreign keys, immediate transactions, schema-version tracking, and tables for exchanges, memory records, immutable memory versions, sources, profile projections, topic state, extraction jobs, quota ledger, and backup metadata. Add indexes for lifecycle, subject, source, topic, recency, and retrieval metadata.
   - _Depends on:_ 1.3, 1.4
   - _Requirements:_ 1.1, 1.2, 1.5, 1.6, 2.1, 3.2, 4.1, 6.1, 7.1, 8.1
 
-- [~] 2.2 Implement the canonical append-only SQLite store: append completed exchanges, append records and sources, create immutable versions, supersede without overwriting history, query safe metadata, and transactionally update lifecycle state. Reject plaintext Sensitive Data before persistence and preserve canonical records when secondary indexes fail.
+- [x] 2.2 Implement the canonical append-only SQLite store: append completed exchanges, append records and sources, create immutable versions, supersede without overwriting history, query safe metadata, and transactionally update lifecycle state. Reject plaintext Sensitive Data before persistence and preserve canonical records when secondary indexes fail.
   - _Depends on:_ 2.1, 1.3
   - _Requirements:_ 1.1, 1.2, 1.4, 1.5, 2.3, 5.3, 6.4, 7.1
 
-- [~] 2.3 Implement `KeyProvider` and `EncryptedStore` adapters using an operating-system-protected key and authenticated encryption with unique nonces and associated data bound to record ID, version ID, and schema version. Fail closed on key loss, authentication failure, or corrupted ciphertext without creating an empty replacement store.
+- [x] 2.3 Implement `KeyProvider` and `EncryptedStore` adapters using an operating-system-protected key and authenticated encryption with unique nonces and associated data bound to record ID, version ID, and schema version. Fail closed on key loss, authentication failure, or corrupted ciphertext without creating an empty replacement store.
   - _Depends on:_ 1.3, 1.4, 2.1
   - _Requirements:_ 3.1, 3.4, 5.3
 
-- [~] 2.4 Build the repeatable O1 encryption candidate benchmark comparing SQLCipher and application-level AES-GCM with protected keys. Measure authorized round-trip, copied-database plaintext resistance, migration, backup/restore compatibility, interruption recovery, and local latency; record machine details, sample sizes, failures, and a decision record selecting the production mechanism.
+- [x] 2.4 Build the repeatable O1 encryption candidate benchmark comparing SQLCipher and application-level AES-GCM with protected keys. Measure authorized round-trip, copied-database plaintext resistance, migration, backup/restore compatibility, interruption recovery, and local latency; record machine details, sample sizes, failures, and a decision record selecting the production mechanism.
   - _Depends on:_ 2.2, 2.3
   - _Requirements:_ 3.1, 3.4
 
-- [~] 2.5 Write storage integration and migration tests covering schema upgrades without row loss, append-only version chains, source attachment, transaction rollback, key loss, copied-store unreadability, ciphertext tampering, and the selected O1 encryption adapter. Store the benchmark report and decision record under `docs/evidence/m02/`.
+- [x] 2.5 Write storage integration and migration tests covering schema upgrades without row loss, append-only version chains, source attachment, transaction rollback, key loss, copied-store unreadability, ciphertext tampering, and the selected O1 encryption adapter. Store the benchmark report and decision record under `docs/evidence/m02/`.
   - _Depends on:_ 2.4
   - _Requirements:_ 1.2, 1.4, 1.5, 1.6, 3.1, 3.4
 
-- [~] 2.6 **CP1 checkpoint.** Run the full offline suite and O1 benchmark, verify the selected encrypted store against the migration and corruption tests, write `docs/evidence/m02-cp1-storage.md`, commit `checkpoint(m02): add encrypted append-only storage`, and push.
+- [x] 2.6 **CP1 checkpoint.** Run the full offline suite and O1 benchmark, verify the selected encrypted store against the migration and corruption tests, write `docs/evidence/m02-cp1-storage.md`, commit `checkpoint(m02): add encrypted append-only storage`, and push.
   - _Depends on:_ 2.5
   - _Requirements:_ 1.2, 1.4, 1.6, 3.1, 3.4
 
 ### 3. Memory service, Owner controls, private mode, and extraction (CP2)
 
-- [~] 3.1 Implement `MemoryService` for exchange completion, background extraction enqueueing, record append, supersession, source linkage, and immutable version inspection. Ensure non-private exchange persistence returns before extraction completes and extraction failures cannot fail the user reply.
+- [x] 3.1 Implement `MemoryService` for exchange completion, background extraction enqueueing, record append, supersession, source linkage, and immutable version inspection. Ensure non-private exchange persistence returns before extraction completes and extraction failures cannot fail the user reply.
   - _Depends on:_ 2.2, 2.3
   - _Requirements:_ 1.1, 1.2, 1.4, 1.5, 1.7
 
-- [~] 3.2 Implement Owner memory controls: inspection by subject/source/version, state-backed forget selectors, collision-safe encrypted export, explicit reset confirmation tied to the active store, and safe result/error objects. Forgetting and reset must update retrieval/profile eligibility through store state rather than model instructions.
+- [x] 3.2 Implement Owner memory controls: inspection by subject/source/version, state-backed forget selectors, collision-safe encrypted export, explicit reset confirmation tied to the active store, and safe result/error objects. Forgetting and reset must update retrieval/profile eligibility through store state rather than model instructions.
   - _Depends on:_ 3.1, 2.2
   - _Requirements:_ 2.1, 2.2, 2.3, 2.4, 2.5
 
-- [~] 3.3 Implement Private Mode at the request boundary and extraction boundary. While active, skip exchange persistence, skip extraction queue creation, prevent derived records, and emit only safe mode metadata through the Trace Stream.
+- [x] 3.3 Implement Private Mode at the request boundary and extraction boundary. While active, skip exchange persistence, skip extraction queue creation, prevent derived records, and emit only safe mode metadata through the Trace Stream.
   - _Depends on:_ 3.1, 2.2
   - _Requirements:_ 2.6, 1.7, 5.4
 
-- [~] 3.4 Implement the durable extraction worker with SQLite leases, lease expiry recovery, bounded retries, next-attempt scheduling, dead-letter status, safe error codes, local extraction, record validation, encrypted content loading, and transactional index/profile update hooks. The worker must re-check Private Mode before deriving records.
+- [x] 3.4 Implement the durable extraction worker with SQLite leases, lease expiry recovery, bounded retries, next-attempt scheduling, dead-letter status, safe error codes, local extraction, record validation, encrypted content loading, and transactional index/profile update hooks. The worker must re-check Private Mode before deriving records.
   - _Depends on:_ 3.1, 3.3, 2.2, 1.3
   - _Requirements:_ 1.1, 1.4, 1.5, 1.6, 1.7, 2.6
 
-- [~] 3.5 Write unit and integration tests for versioning, inspection, forget, export collision, confirmed reset, private-mode non-persistence, worker leases, retry backoff, dead letters, restart recovery, and reply completion before extraction.
+- [x] 3.5 Write unit and integration tests for versioning, inspection, forget, export collision, confirmed reset, private-mode non-persistence, worker leases, retry backoff, dead letters, restart recovery, and reply completion before extraction.
   - _Depends on:_ 3.2, 3.3, 3.4
   - _Requirements:_ 1.1, 1.4, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6
 
-- [~] 3.6 **CP2 checkpoint.** Run memory-service tests against a fresh store, demonstrate correction and forgetting through store state, confirm Private Mode creates no exchange or extraction job, write `docs/evidence/m02-cp2-memory-controls.md`, commit `checkpoint(m02): add memory service and extraction worker`, and push.
+- [-] 3.6 **CP2 checkpoint.** Run memory-service tests against a fresh store, demonstrate correction and forgetting through store state, confirm Private Mode creates no exchange or extraction job, write `docs/evidence/m02-cp2-memory-controls.md`, commit `checkpoint(m02): add memory service and extraction worker`, and push.
   - _Depends on:_ 3.5
   - _Requirements:_ 1.1, 1.4, 1.7, 2.2, 2.3, 2.5, 2.6
 

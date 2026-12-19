@@ -320,14 +320,22 @@ class MemoryQuery:
     include_forgotten: bool = False
     direct_question: bool = False
     sensitivity: SensitivityClass | None = None
+    source_id: str | None = None
+    version_id: str | None = None
 
     def __post_init__(self) -> None:
         _safe_text(self.query_text)
         object.__setattr__(self, "query_text", self.query_text.strip())
         subject = _optional_text(self.subject_key)
+        source = _optional_text(self.source_id)
+        version = _optional_text(self.version_id)
         topic = _optional_text(self.topic_key)
         if subject is not None:
             object.__setattr__(self, "subject_key", subject.strip().casefold())
+        if source is not None:
+            object.__setattr__(self, "source_id", source.strip())
+        if version is not None:
+            object.__setattr__(self, "version_id", version.strip())
         if topic is not None:
             object.__setattr__(self, "topic_key", topic.strip().casefold())
         if not isinstance(self.limit, int) or isinstance(self.limit, bool) or self.limit < 1:
@@ -367,6 +375,27 @@ class MemoryHit:
             raise _invalid()
         _safe_text(self.safe_summary)
         object.__setattr__(self, "created_at", _utc(self.created_at))
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryInspection:
+    """Safe Owner inspection item with provenance and immutable history."""
+
+    hit: MemoryHit
+    source: MemorySource
+    versions: tuple[MemoryVersion, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.hit, MemoryHit) or not isinstance(self.source, MemorySource):
+            raise _invalid()
+        versions = _tuple_of(self.versions)
+        if not all(isinstance(item, MemoryVersion) for item in versions):
+            raise _invalid()
+        if self.hit.source_id != self.source.source_id:
+            raise _invalid()
+        if any(item.record_id != self.hit.record_id for item in versions):
+            raise _invalid()
+        object.__setattr__(self, "versions", versions)
 
 
 @dataclass(frozen=True, slots=True)
@@ -505,6 +534,7 @@ __all__ = [
     "FailureCode",
     "LifecycleState",
     "MemoryHit",
+    "MemoryInspection",
     "MemoryQuery",
     "MemoryRecord",
     "MemorySource",

@@ -1,0 +1,187 @@
+"""Focused tests for state-backed Owner memory controls."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+from mellow.adapters.encrypted_store import MAGIC, AesGcmEncryptedStore
+from mellow.adapters.key_provider import DeterministicFakeKeyProvider
+from mellow.adapters.sqlite_memory_store import SqliteMemoryStore
+from mellow.memory.errors import FailureCode
+from mellow.memory.service import MemoryService
+from mellow.memory.types import (
+    MemoryQuery,
+    MemoryRecord,
+    MemorySource,
+    MemoryVersion,
+    MemoryVersionId,
+    RecordId,
+    SensitivityClass,
+    SourceId,
+    SourceKind,
+    TopicState,
+    VersionAuthor,
+)
+from mellow.ports.memory import ForgetSelector, ResetConfirmation
+from mellow.shared.types import Err, Ok
+
+AT = datetime(2025, 1, 1, 12, 0, tzinfo=UTC)
+
+
+class FixedClock:
+    def now_utc(self):
+        return AT
+
+
+def open_store(path: Path):
+    result = SqliteMemoryStore.open(path, FixedClock())
+    assert isinstance(result, Ok), result
+    return result.value
+
+
+def seed_record(store, record_id: str = "record-1", source_id: str = "source-1") -> None:
+    source = MemorySource(SourceId(source_id), SourceKind.SYSTEM, AT, provenance_label="owner correction")
+    record = MemoryRecord(
+        RecordId(record_id),
+        "owner",
+        "preference",
+        MemoryVersionId("version-1"),
+        SourceId(source_id),
+        SensitivityClass.NORMAL,
+        TopicState("music", False, SourceId(source_id), AT),
+        AT,
+        AT,
+    )
+    version = MemoryVersion(
+        MemoryVersionId("version-1"),
+        RecordId(record_id),
+        SourceId(source_id),
+        "digest-version-1",
+        AT,
+        b"encrypted-fictional-memory",
+        author=VersionAuthor.OWNER,
+    )
+    assert store.append_record(record, source=source, version=version) == Ok(record.record_id)
+
+
+def test_inspection_selects_by_subject_source_and_historical_version(store_path: Path) -> None:
+    store = open_store(store_path)
+    try:
+        seed_record(store)
+        service = MemoryService(store, FixedClock())
+
+        by_subject = service.inspect(subject_key="OWNER")
+        by_source = service.inspect(source_id="source-1")
+        by_version = service.inspect(version_id="version-1")
+
+        for result in (by_subject, by_source, by_version):
+            assert isinstance(result, Ok)
+            assert len(result.value) == 1
+            assert result.value[0].source.source_id == SourceId("source-1")
+            assert [item.version_id for item in result.value[0].versions] == [MemoryVersionId("version-1")]
+    finally:
+        store.close()
+
+
+def test_forget_updates_store_state_and_removes_retrieval_eligibility(store_path: Path) -> None:
+    store = open_store(store_path)
+    try:
+        seed_record(store)
+        store.connection.execute(
+            "INSERT INTO profile_projections "
+            "(projection_id, field_name, encrypted_value, supporting_record_ids_json, "
+            "projection_version, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                "projection-1",
+                "likes",
+                b"encrypted-profile",
+                json.dumps(["record-1"]),
+                1,
+                "2025-01-01T12:00:00Z",
+            ),
+        )
+        service = MemoryService(store, FixedClock())
+
+        assert service.forget(ForgetSelector(subject_key="owner")) == Ok(None)
+        current = store.query(MemoryQuery())
+        historical = store.query(MemoryQuery(include_forgotten=True))
+        projection = store.connection.execute(
+            "SELECT supporting_record_ids_json FROM profile_projections WHERE projection_id = ?",
+            ("projection-1",),
+        ).fetchone()
+
+        assert isinstance(current, Ok) and current.value == []
+        assert isinstance(historical, Ok)
+        assert historical.value[0].lifecycle.value == "forgotten"
+        assert projection == ("[]",)
+    finally:
+        store.close()
+
+
+def test_export_is_encrypted_and_refuses_collision(store_path: Path, tmp_path: Path) -> None:
+    backing = open_store(store_path)
+    try:
+        seed_record(backing)
+        encrypted = AesGcmEncryptedStore(
+            DeterministicFakeKeyProvider("owner-controls"),
+            schema_version=2,
+            backing_store=backing,
+            store_path=store_path,
+        )
+        service = MemoryService(encrypted, FixedClock())
+        destination = tmp_path / "owner-memory.export"
+
+        first = service.export(destination)
+        assert isinstance(first, Ok)
+        payload = destination.read_bytes()
+        assert payload.startswith(MAGIC)
+        assert b"encrypted-fictional-memory" not in payload
+        before = payload
+
+        second = service.export(destination)
+        assert isinstance(second, Err)
+        assert second.error.failure_code is FailureCode.CONFLICT
+        assert destination.read_bytes() == before
+    finally:
+        backing.close()
+
+
+def test_reset_requires_confirmation_bound_to_active_store(store_path: Path) -> None:
+    store = open_store(store_path)
+    try:
+        seed_record(store)
+        service = MemoryService(store, FixedClock())
+
+        unconfirmed = service.reset(ResetConfirmation(service.store_reference, False))
+        assert isinstance(unconfirmed, Err)
+        assert unconfirmed.error.failure_code is FailureCode.CONFLICT
+        wrong = service.reset(ResetConfirmation("sqlite:other-store", True))
+        assert isinstance(wrong, Err)
+        assert wrong.error.failure_code is FailureCode.CONFLICT
+        assert store.query(MemoryQuery()).value
+
+        confirmed = service.reset(ResetConfirmation(service.store_reference, True))
+        assert confirmed == Ok(None)
+        assert store.query(MemoryQuery()).value == []
+        assert store.connection.execute("SELECT COUNT(*) FROM memory_records").fetchone() == (0,)
+    finally:
+        store.close()
+
+
+def test_controls_return_safe_errors_and_never_need_model_instructions(store_path: Path) -> None:
+    store = open_store(store_path)
+    try:
+        service = MemoryService(store, FixedClock())
+        invalid_inspection = service.inspect(subject_key="bad\nselector")
+        invalid_forget = service.forget(ForgetSelector())
+        invalid_reset = service.reset(ResetConfirmation(service.store_reference, False))
+
+        for result in (invalid_inspection, invalid_forget, invalid_reset):
+            assert isinstance(result, Err)
+            assert result.error.failure_code in {FailureCode.VALIDATION, FailureCode.CONFLICT}
+            assert "bad" not in str(result.error)
+            assert "prompt" not in str(result.error).casefold()
+    finally:
+        store.close()

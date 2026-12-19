@@ -1,0 +1,473 @@
+"""Application-facing orchestration for M02 exchange memory.
+
+The service owns the request-boundary decisions for exchange persistence.  It
+never runs extraction inline: a completed non-private exchange is committed
+first and then handed to the durable extraction queue.  An optional executor
+is useful for local integrations that want to wake a worker immediately, but
+its failures are deliberately isolated from the completed exchange.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Callable
+from concurrent.futures import Executor
+from dataclasses import dataclass
+from pathlib import Path
+
+from mellow.memory.errors import FailureCode, MemoryFailure
+from mellow.memory.types import (
+    Exchange,
+    ExchangeId,
+    ExtractionJobId,
+    MemoryHit,
+    MemoryInspection,
+    MemoryQuery,
+    MemoryRecord,
+    MemorySource,
+    MemoryVersion,
+    RecordId,
+    SourceId,
+    SourceKind,
+)
+from mellow.ports.memory import (
+    ExportManifest,
+    ForgetSelector,
+    MemoryExtractor,
+    MemoryStore,
+    ResetConfirmation,
+)
+from mellow.ports.trace import TraceSink
+from mellow.privacy.private_mode import (
+    PrivateMode,
+    PrivateModeAction,
+    PrivateModeBoundary,
+    PrivateModeState,
+    PrivateModeTraceEvent,
+)
+from mellow.shared.clock import Clock
+from mellow.shared.types import Err, Ok, Result
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractionDispatch:
+    """Safe diagnostics for an extraction dispatch attempt."""
+
+    queued: bool
+    dispatched: bool
+    failure: FailureCode | None = None
+
+
+def _default_job_id(exchange_id: ExchangeId) -> ExtractionJobId:
+    digest = hashlib.sha256(str(exchange_id).encode("utf-8")).hexdigest()[:32]
+    return ExtractionJobId(f"job-{digest}")
+
+
+class MemoryService:
+    """Coordinate durable exchange and record operations behind injected ports."""
+
+    def __init__(
+        self,
+        store: MemoryStore,
+        clock: Clock,
+        *,
+        extractor: MemoryExtractor | None = None,
+        executor: Executor | None = None,
+        job_id_factory: Callable[[ExchangeId], ExtractionJobId] | None = None,
+        private_mode: PrivateMode | None = None,
+        trace_sink: TraceSink | None = None,
+    ) -> None:
+        self._store = store
+        self._clock = clock
+        self._extractor = extractor
+        self._executor = executor
+        self._job_id_factory = job_id_factory or _default_job_id
+        self._private_mode = private_mode or PrivateMode(trace_sink)
+        self._trace_sink = trace_sink
+        self._last_dispatch = ExtractionDispatch(False, False)
+
+    @property
+    def extractor(self) -> MemoryExtractor | None:
+        """Return the injected local extractor for a durable worker."""
+
+        return self._extractor
+
+    @property
+    def private_mode(self) -> PrivateMode:
+        """Return the injected session-scoped Private Mode controller."""
+
+        return self._private_mode
+
+    def set_private_mode(self, session_id, active: bool) -> PrivateModeState:
+        """Set Private Mode for one session without affecting other sessions."""
+
+        state = self._private_mode.set_active(session_id, active)
+        # An injected controller may not have been constructed with a sink. In
+        # that case the service-level sink still receives the transition event.
+        if self._trace_sink is not None and self._private_mode.trace_sink is None:
+            self._emit_private_mode(
+                PrivateModeTraceEvent(
+                    session_id,
+                    active,
+                    PrivateModeBoundary.TRANSITION,
+                    PrivateModeAction.ENABLED if active else PrivateModeAction.DISABLED,
+                )
+            )
+        return state
+
+    def enable_private_mode(self, session_id) -> PrivateModeState:
+        return self.set_private_mode(session_id, True)
+
+    def disable_private_mode(self, session_id) -> PrivateModeState:
+        return self.set_private_mode(session_id, False)
+
+    def is_private_mode(self, session_id) -> bool:
+        """Return the mode for one session, never a process-wide flag."""
+
+        return self._private_mode.is_active(session_id)
+
+    def _private_at_boundary(
+        self, session_id, boundary: PrivateModeBoundary
+    ) -> bool:
+        active = self._private_mode.boundary_active(session_id, boundary)
+        if active and self._trace_sink is not None and self._private_mode.trace_sink is None:
+            action = (
+                PrivateModeAction.REQUEST_BLOCKED
+                if boundary is PrivateModeBoundary.REQUEST
+                else PrivateModeAction.EXTRACTION_BLOCKED
+            )
+            self._emit_private_mode(
+                PrivateModeTraceEvent(session_id, True, boundary, action)
+            )
+        return active
+
+    def _emit_private_mode(self, event: PrivateModeTraceEvent) -> None:
+        try:
+            self._trace_sink.emit(event)  # type: ignore[union-attr]
+        except Exception:
+            return
+
+    @property
+    def last_dispatch(self) -> ExtractionDispatch:
+        """Return safe status for the most recent exchange completion."""
+
+        return self._last_dispatch
+
+    def complete_exchange(self, exchange: Exchange) -> Result[ExchangeId, MemoryFailure]:
+        """Persist a completed exchange and enqueue non-private extraction.
+
+        Private exchanges intentionally return success without touching the
+        store.  For non-private exchanges, the durable exchange append is the
+        reply-critical operation.  Queue or worker failures are recorded in
+        ``last_dispatch`` and never turn an already completed reply into an
+        error.
+        """
+
+        if not isinstance(exchange, Exchange):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        mode_active = self._private_at_boundary(
+            exchange.session_id, PrivateModeBoundary.REQUEST
+        )
+        private = exchange.private_mode or mode_active
+        if private:
+            # The request boundary returns success to the caller but performs
+            # no durable write and no queue creation. A payload-level private
+            # flag is also honored when no session mode is enabled.
+            if exchange.private_mode and not mode_active:
+                self._emit_private_mode(
+                    PrivateModeTraceEvent(
+                        exchange.session_id,
+                        True,
+                        PrivateModeBoundary.REQUEST,
+                        PrivateModeAction.REQUEST_BLOCKED,
+                    )
+                )
+            self._last_dispatch = ExtractionDispatch(False, False)
+            return Ok(exchange.exchange_id)
+
+        try:
+            stored = self._store.append_exchange(exchange)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - request boundary is typed
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+        if isinstance(stored, Err):
+            return stored
+
+        queued = False
+        queue_failure: FailureCode | None = None
+        try:
+            job = self._store.enqueue_extraction(
+                exchange.exchange_id,
+                self._job_id_factory(exchange.exchange_id),
+                self._clock.now_utc(),
+            )
+            if isinstance(job, Ok):
+                queued = True
+            else:
+                queue_failure = job.error.failure_code
+        except MemoryFailure as error:
+            queue_failure = error.failure_code
+        except Exception:
+            queue_failure = FailureCode.EXTRACTION
+
+        dispatched = False
+        if queued and self._extractor is not None and self._executor is not None:
+            try:
+                self._executor.submit(self._extract_in_background, exchange)
+                dispatched = True
+            except Exception:
+                # The durable queue remains the source of truth if waking a
+                # worker is unavailable.
+                queue_failure = queue_failure or FailureCode.EXTRACTION
+        self._last_dispatch = ExtractionDispatch(queued, dispatched, queue_failure)
+        return Ok(exchange.exchange_id)
+
+    # ``complete`` is a small compatibility alias for callers that name the
+    # operation after the request lifecycle rather than the stored object.
+    complete = complete_exchange
+
+    def append_source(self, source: MemorySource) -> Result[SourceId, MemoryFailure]:
+        """Append one source through the canonical store."""
+
+        if not isinstance(source, MemorySource):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            return self._store.append_source(source)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - safe application boundary
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+
+    def append_record(
+        self,
+        record: MemoryRecord,
+        *,
+        source: MemorySource | None = None,
+        version: MemoryVersion | None = None,
+    ) -> Result[RecordId, MemoryFailure]:
+        """Append a record with its source and initial immutable version."""
+
+        if not isinstance(record, MemoryRecord):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        if source is not None and not isinstance(source, MemorySource):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        if version is not None and not isinstance(version, MemoryVersion):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            return self._store.append_record(record, source=source, version=version)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - safe application boundary
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+
+    def supersede(
+        self, record_id: RecordId, version: MemoryVersion
+    ) -> Result[None, MemoryFailure]:
+        """Append a new version without mutating immutable history."""
+
+        if not isinstance(record_id, RecordId) or not isinstance(version, MemoryVersion):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            return self._store.supersede(record_id, version)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - safe application boundary
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+
+    def inspect_versions(
+        self, record_id: RecordId
+    ) -> Result[list[MemoryVersion], MemoryFailure]:
+        """Inspect a copied list of frozen versions in chain order."""
+
+        if not isinstance(record_id, RecordId):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            result = self._store.list_versions(record_id)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - safe application boundary
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+        if isinstance(result, Err):
+            return result
+        return Ok(list(result.value))
+
+    list_versions = inspect_versions
+
+    @property
+    def store_reference(self) -> str:
+        """Return the identity that reset confirmations must bind to."""
+        reference = getattr(self._store, "store_reference", None)
+        if isinstance(reference, str) and reference.strip():
+            return reference
+        # A store without a public identity is still bound to this service's
+        # injected instance, without exposing object reprs or memory content.
+        digest = hashlib.sha256(
+            f"{type(self._store).__module__}.{type(self._store).__qualname__}:{id(self._store)}".encode()
+        ).hexdigest()[:32]
+        return f"memory-store:{digest}"
+
+    def inspect(
+        self,
+        query: MemoryQuery | None = None,
+        *,
+        subject_key: str | None = None,
+        source_id: str | None = None,
+        version_id: str | None = None,
+        limit: int = 20,
+    ) -> Result[list[MemoryInspection], MemoryFailure]:
+        """Inspect records with safe provenance and immutable version history."""
+        if query is not None and any(
+            value is not None for value in (subject_key, source_id, version_id)
+        ):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        if query is None:
+            try:
+                query = MemoryQuery(
+                    subject_key=subject_key,
+                    source_id=source_id,
+                    version_id=version_id,
+                    limit=limit,
+                    include_forgotten=True,
+                    direct_question=True,
+                )
+            except Exception as exc:  # noqa: BLE001 - fixed error at boundary
+                return Err(MemoryFailure(FailureCode.VALIDATION, detail=exc))
+        if not isinstance(query, MemoryQuery):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            hits = self._store.query(query)
+            if isinstance(hits, Err):
+                return hits
+            inspected: list[MemoryInspection] = []
+            for hit in hits.value:
+                versions = self._store.list_versions(hit.record_id)
+                if isinstance(versions, Err):
+                    return versions
+                source = self._store.get_source(hit.source_id)
+                if isinstance(source, Err):
+                    return source
+                inspected.append(
+                    MemoryInspection(hit, source.value, tuple(versions.value))
+                )
+            return Ok(inspected)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - no store details cross boundary
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+
+    inspect_records = inspect
+
+    def forget(self, selector: ForgetSelector) -> Result[None, MemoryFailure]:
+        """Change canonical lifecycle state so retrieval/profile filters exclude it."""
+        if not isinstance(selector, ForgetSelector):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        values = (selector.subject_key, selector.source_id, selector.record_id, selector.version_id)
+        if not any(isinstance(value, str) and value.strip() for value in values):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        if any(value is not None and not isinstance(value, str) for value in values):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            result = self._store.forget(selector)
+            return result if isinstance(result, Err) else Ok(None)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - store details stay private
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+
+    def export(self, destination: Path) -> Result[ExportManifest, MemoryFailure]:
+        """Create a new encrypted-store snapshot and refuse path collisions."""
+        if not isinstance(destination, Path):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            if destination.exists():
+                return Err(MemoryFailure(FailureCode.CONFLICT))
+            result = self._store.export(destination)
+            return result
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - safe result boundary
+            return Err(MemoryFailure(FailureCode.BACKUP, detail=exc))
+
+    def reset(self, confirmation: ResetConfirmation) -> Result[None, MemoryFailure]:
+        """Reset only after explicit confirmation for this active store."""
+        if not isinstance(confirmation, ResetConfirmation):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        if not confirmation.confirmed:
+            return Err(MemoryFailure(FailureCode.CONFLICT))
+        if confirmation.store_reference != self.store_reference:
+            return Err(MemoryFailure(FailureCode.CONFLICT))
+        try:
+            result = self._store.reset(confirmation)
+            return result if isinstance(result, Err) else Ok(None)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - safe result boundary
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+
+    def _extract_in_background(self, exchange: Exchange) -> None:
+        """Run optional immediate extraction without crossing the reply boundary."""
+
+        try:
+            self.extract_exchange(exchange)
+        except Exception:
+            # Executor futures must not surface extraction exceptions to the
+            # request thread. The durable worker can retry the queued job.
+            return
+
+    def extract_exchange(self, exchange: Exchange) -> Result[int, MemoryFailure]:
+        """Extract and append records for a previously completed exchange.
+
+        This hook is intentionally independent from ``complete_exchange`` so a
+        durable worker can call it later.  It treats extractor and append
+        failures as typed background failures; callers that already returned a
+        reply are unaffected.
+        """
+
+        if not isinstance(exchange, Exchange):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        mode_active = self._private_at_boundary(
+            exchange.session_id, PrivateModeBoundary.EXTRACTION
+        )
+        if exchange.private_mode or mode_active:
+            if exchange.private_mode and not mode_active:
+                self._emit_private_mode(
+                    PrivateModeTraceEvent(
+                        exchange.session_id,
+                        True,
+                        PrivateModeBoundary.EXTRACTION,
+                        PrivateModeAction.EXTRACTION_BLOCKED,
+                    )
+                )
+            return Ok(0)
+        if self._extractor is None:
+            return Err(MemoryFailure(FailureCode.EXTRACTION))
+        try:
+            records = self._extractor.extract(exchange)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - extractor details stay private
+            return Err(MemoryFailure(FailureCode.EXTRACTION, detail=exc))
+        # A worker can receive a non-private queued exchange and race with a
+        # later mode transition. Re-check before any derived record is written.
+        if self._private_at_boundary(exchange.session_id, PrivateModeBoundary.EXTRACTION):
+            return Ok(0)
+        appended = 0
+        for record in records:
+            if not isinstance(record, MemoryRecord):
+                return Err(MemoryFailure(FailureCode.EXTRACTION))
+            source = MemorySource(
+                record.source_id,
+                SourceKind.EXCHANGE,
+                created_at=exchange.created_at,
+                exchange_id=exchange.exchange_id,
+                provenance_label="conversation exchange",
+            )
+            result = self.append_record(record, source=source)
+            if isinstance(result, Err):
+                return Err(MemoryFailure(FailureCode.EXTRACTION, detail=result.error))
+            appended += 1
+        return Ok(appended)
+
+
+__all__ = ["ExtractionDispatch", "MemoryService"]

@@ -1,6 +1,8 @@
 """M02 durable memory domain values and safe failures."""
 
 from mellow.memory.errors import Failure, FailureCode, MemoryFailure, MemoryFailureCode
+from mellow.memory.service import ExtractionDispatch, MemoryService
+from mellow.memory.worker import ExtractionRun, ExtractionWorker, ExtractionWorkerConfig
 from mellow.memory.types import (
     BackupId,
     BackupManifest,
@@ -13,6 +15,7 @@ from mellow.memory.types import (
     ExtractionJobId,
     LifecycleState,
     MemoryHit,
+    MemoryInspection,
     MemoryLifecycleState,
     MemoryQuery,
     MemoryRecord,
@@ -44,11 +47,17 @@ __all__ = [
     "ExtractionJobId",
     "Failure",
     "FailureCode",
+    "ExtractionDispatch",
+    "ExtractionRun",
+    "ExtractionWorker",
+    "ExtractionWorkerConfig",
     "LifecycleState",
     "MemoryFailure",
     "MemoryFailureCode",
     "MemoryHit",
+    "MemoryInspection",
     "MemoryLifecycleState",
+    "MemoryService",
     "MemoryQuery",
     "MemoryRecord",
     "MemorySource",

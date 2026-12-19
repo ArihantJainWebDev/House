@@ -12,12 +12,17 @@ adapters remain separate and are added behind the injected storage boundary.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import os
 import re
 import sqlite3
+import tempfile
 import threading
 from collections.abc import Callable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from types import TracebackType
 from typing import Final, Self
@@ -29,6 +34,8 @@ from mellow.memory.types import (
     Exchange,
     ExchangeId,
     ExchangeState,
+    ExtractionJob,
+    ExtractionJobId,
     LifecycleState,
     MemoryHit,
     MemoryQuery,
@@ -38,12 +45,14 @@ from mellow.memory.types import (
     MemoryVersionId,
     RecordId,
     SensitivityClass,
+    SessionId,
     SourceId,
     SourceKind,
     TopicState,
     VersionAuthor,
 )
 from mellow.memory.errors import FailureCode, MemoryFailure
+from mellow.ports.memory import ExportManifest, ForgetSelector, ResetConfirmation
 from mellow.shared.clock import Clock
 from mellow.shared.types import Err, Ok, Result
 
@@ -266,6 +275,25 @@ def _enum_value(enum_type, value: object):
         return None
 
 
+def _extraction_job_from_row(row: sqlite3.Row | tuple[object, ...]) -> ExtractionJob | None:
+    """Decode a job row without allowing malformed values to escape."""
+    try:
+        status = _enum_value(LifecycleState, row[2])
+        created_at = _record_time(row[4])
+        updated_at = _record_time(row[5])
+        lease_until = _record_time(row[7])
+        next_attempt = _record_time(row[8])
+        failure_code = _enum_value(FailureCode, row[9]) if row[9] else None
+        if status is None or created_at is None or updated_at is None:
+            return None
+        return ExtractionJob(
+            ExtractionJobId(row[0]), ExchangeId(row[1]), status, int(row[3]),
+            created_at, updated_at, row[6], lease_until, next_attempt, failure_code,
+        )
+    except (TypeError, ValueError):
+        return None
+
+
 def _safe_record_error(detail: object | None = None) -> Err[MemoryFailure]:
     return _memory_error(FailureCode.STORAGE, detail)
 
@@ -453,9 +481,11 @@ class SqliteMemoryStore:
         backups: tuple[Path, ...] = (),
         *,
         clock: Clock,
+        store_path: Path | None = None,
         secondary_index: object | None = None,
     ) -> None:
         self._conn: sqlite3.Connection | None = connection
+        self._store_path = store_path
         self._backups = backups
         self._clock = clock
         self._secondary_index = secondary_index
@@ -491,6 +521,7 @@ class SqliteMemoryStore:
                 connection,
                 prepared.value,
                 clock=clock,
+                store_path=database,
                 secondary_index=secondary_index,
             )
         )
@@ -502,6 +533,13 @@ class SqliteMemoryStore:
     @property
     def backups(self) -> tuple[Path, ...]:
         return self._backups
+
+    @property
+    def store_reference(self) -> str:
+        """Stable identity used to bind destructive Owner confirmation."""
+        if self._store_path is None:
+            return "sqlite:memory"
+        return f"sqlite:{self._store_path.absolute()}"
 
     @property
     def schema_version(self) -> int:
@@ -619,6 +657,170 @@ class SqliteMemoryStore:
             except sqlite3.Error as exc:
                 return _memory_error(FailureCode.STORAGE, exc)
         return Ok(exchange.exchange_id)
+
+    def append_encrypted_exchange(
+        self,
+        exchange: Exchange,
+        encryptor: Callable[[bytes, str], bytes],
+    ) -> Result[ExchangeId, MemoryFailure]:
+        """Append an exchange whose two content columns are already encrypted.
+
+        The callback is invoked before the SQLite transaction writes either
+        value.  The store still rejects known sensitive-shaped plaintext before
+        invoking it, while the encrypted payload itself never passes through
+        the plaintext validator.
+        """
+        if not isinstance(exchange, Exchange) or not exchange.completed:
+            return _memory_error(FailureCode.VALIDATION)
+        if exchange.private_mode or _has_plaintext_sensitive_data(exchange.user_turn) or _has_plaintext_sensitive_data(exchange.assistant_turn):
+            return _memory_error(FailureCode.PRIVATE_MODE if exchange.private_mode else FailureCode.SENSITIVITY)
+        try:
+            user_payload = bytes(encryptor(exchange.user_turn.encode("utf-8"), "user"))
+            assistant_payload = bytes(encryptor(exchange.assistant_turn.encode("utf-8"), "assistant"))
+        except MemoryFailure as error:
+            return _memory_error(error.failure_code, error)
+        except Exception as exc:  # noqa: BLE001 - crypto details stay private
+            return _memory_error(FailureCode.ENCRYPTION, exc)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    connection.execute(
+                        "INSERT INTO exchanges "
+                        "(exchange_id, session_id, user_turn_encrypted, assistant_turn_encrypted, "
+                        "private_mode, completed, state, retention_state, created_at, completed_at) "
+                        "VALUES (?, ?, ?, ?, 0, 1, ?, ?, ?, ?)",
+                        (
+                            str(exchange.exchange_id), str(exchange.session_id), user_payload,
+                            assistant_payload, exchange.state.value, exchange.retention_state.value,
+                            format_timestamp(exchange.created_at), format_timestamp(exchange.completed_at),
+                        ),
+                    )
+            except sqlite3.IntegrityError as exc:
+                return _memory_error(FailureCode.CONFLICT, exc)
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+        return Ok(exchange.exchange_id)
+
+    def load_exchange(
+        self,
+        exchange_id: ExchangeId,
+        *,
+        decryptor: Callable[[bytes, str], bytes] | None = None,
+    ) -> Result[Exchange, MemoryFailure]:
+        """Load one exchange, optionally decrypting both content columns."""
+        if not isinstance(exchange_id, ExchangeId):
+            return _memory_error(FailureCode.VALIDATION)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                row = self._conn.execute(
+                    "SELECT session_id, user_turn_encrypted, assistant_turn_encrypted, "
+                    "private_mode, completed, state, retention_state, created_at, completed_at "
+                    "FROM exchanges WHERE exchange_id = ?", (str(exchange_id),)
+                ).fetchone()
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+        if row is None:
+            return _memory_error(FailureCode.NOT_FOUND)
+        try:
+            user_payload = bytes(row[1])
+            assistant_payload = bytes(row[2])
+            if decryptor is None:
+                user_turn = user_payload.decode("utf-8")
+                assistant_turn = assistant_payload.decode("utf-8")
+            else:
+                user_turn = bytes(decryptor(user_payload, "user")).decode("utf-8")
+                assistant_turn = bytes(decryptor(assistant_payload, "assistant")).decode("utf-8")
+            created_at = _record_time(row[7])
+            completed_at = _record_time(row[8]) if row[8] is not None else None
+            state = _enum_value(ExchangeState, row[5])
+            retention = _enum_value(LifecycleState, row[6])
+            if created_at is None or state is None or retention is None:
+                return _memory_error(FailureCode.STORAGE)
+            return Ok(Exchange(
+                exchange_id, SessionId(row[0]),
+                created_at, user_turn, assistant_turn, bool(row[3]), bool(row[4]), completed_at,
+                state, retention,
+            ))
+        except MemoryFailure as error:
+            return _memory_error(error.failure_code, error)
+        except (UnicodeError, TypeError, ValueError) as exc:
+            return _memory_error(FailureCode.AUTHENTICATION if decryptor is not None else FailureCode.STORAGE, exc)
+
+    def enqueue_extraction(
+        self,
+        exchange_id: ExchangeId,
+        job_id: ExtractionJobId,
+        queued_at,
+    ) -> Result[ExtractionJob, MemoryFailure]:
+        """Durably enqueue one completed exchange for local extraction.
+
+        Enqueueing is idempotent for an existing exchange job.  The job stores
+        only the exchange identifier; exchange content remains in the store.
+        """
+        if not isinstance(exchange_id, ExchangeId) or not isinstance(job_id, ExtractionJobId):
+            return _memory_error(FailureCode.VALIDATION)
+        try:
+            queued = ExtractionJob(
+                job_id, exchange_id, LifecycleState.QUEUED, 0, queued_at, queued_at
+            )
+        except Exception as exc:  # noqa: BLE001 - domain validation is typed below
+            return _memory_error(FailureCode.VALIDATION, exc)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    exchange = connection.execute(
+                        "SELECT completed, private_mode FROM exchanges WHERE exchange_id = ?",
+                        (str(exchange_id),),
+                    ).fetchone()
+                    if exchange is None or not exchange[0]:
+                        raise ValueError("exchange is unavailable")
+                    if exchange[1]:
+                        raise PermissionError("private exchange cannot be queued")
+                    existing = connection.execute(
+                        "SELECT job_id, status, attempt_count, created_at, updated_at, "
+                        "lease_owner, lease_until, next_attempt_at, failure_code "
+                        "FROM extraction_jobs WHERE exchange_id = ?",
+                        (str(exchange_id),),
+                    ).fetchone()
+                    if existing is None:
+                        connection.execute(
+                            "INSERT INTO extraction_jobs "
+                            "(job_id, exchange_id, status, attempt_count, created_at, updated_at) "
+                            "VALUES (?, ?, 'queued', 0, ?, ?)",
+                            (str(job_id), str(exchange_id), format_timestamp(queued_at), format_timestamp(queued_at)),
+                        )
+                        return Ok(queued)
+                    if str(existing[0]) != str(job_id):
+                        raise ValueError("exchange already has a different extraction job")
+                    status = _enum_value(LifecycleState, existing[1])
+                    created = _record_time(existing[3])
+                    updated = _record_time(existing[4])
+                    lease_until = _record_time(existing[6])
+                    next_attempt = _record_time(existing[7])
+                    failure_code = _enum_value(FailureCode, existing[8]) if existing[8] else None
+                    if status is None or created is None or updated is None:
+                        raise ValueError("stored extraction job is invalid")
+                    return Ok(
+                        ExtractionJob(
+                            ExtractionJobId(existing[0]), ExchangeId(exchange_id), status,
+                            int(existing[2]), created, updated, existing[5], lease_until,
+                            next_attempt, failure_code,
+                        )
+                    )
+            except PermissionError as exc:
+                return _memory_error(FailureCode.PRIVATE_MODE, exc)
+            except ValueError as exc:
+                return _memory_error(FailureCode.CONFLICT, exc)
+            except sqlite3.IntegrityError as exc:
+                return _memory_error(FailureCode.CONFLICT, exc)
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
 
     def append_record(
         self,
@@ -812,6 +1014,14 @@ class SqliteMemoryStore:
                 if query.subject_key is not None:
                     clauses.append("r.subject_key = ?")
                     params.append(query.subject_key)
+                if query.source_id is not None:
+                    clauses.append("r.source_id = ?")
+                    params.append(query.source_id)
+                if query.version_id is not None:
+                    clauses.append(
+                        "r.record_id IN (SELECT record_id FROM memory_versions WHERE version_id = ?)"
+                    )
+                    params.append(query.version_id)
                 if query.topic_key is not None:
                     clauses.append("r.topic_key = ?")
                     params.append(query.topic_key)
@@ -886,6 +1096,128 @@ class SqliteMemoryStore:
             )
         return Ok(versions)
 
+    def get_source(self, source_id: SourceId) -> Result[MemorySource, MemoryFailure]:
+        """Return provenance metadata for Owner inspection."""
+        if not isinstance(source_id, SourceId):
+            return _memory_error(FailureCode.VALIDATION)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                row = self._conn.execute(
+                    "SELECT source_kind, exchange_id, command_id, provenance_label, created_at "
+                    "FROM sources WHERE source_id = ?",
+                    (str(source_id),),
+                ).fetchone()
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+        if row is None:
+            return _memory_error(FailureCode.NOT_FOUND)
+        source_kind = _enum_value(SourceKind, row[0])
+        created_at = _record_time(row[4])
+        if source_kind is None or created_at is None:
+            return _memory_error(FailureCode.STORAGE)
+        try:
+            from mellow.memory.types import CommandId
+
+            return Ok(
+                MemorySource(
+                    source_id,
+                    source_kind,
+                    created_at,
+                    ExchangeId(row[1]) if row[1] is not None else None,
+                    CommandId(row[2]) if row[2] is not None else None,
+                    row[3],
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 - malformed rows are safe failures
+            return _memory_error(FailureCode.STORAGE, exc)
+
+    def export(self, destination: Path) -> Result[ExportManifest, MemoryFailure]:
+        """Write a new local SQLite snapshot without replacing an existing path."""
+        if not isinstance(destination, Path):
+            return _memory_error(FailureCode.VALIDATION)
+        try:
+            destination = destination.absolute()
+            if destination.exists() or self._store_path is not None and destination == self._store_path.absolute():
+                return _memory_error(FailureCode.CONFLICT)
+            if not destination.parent.exists() or not destination.parent.is_dir():
+                return _memory_error(FailureCode.VALIDATION)
+            with self._lock:
+                if self._conn is None:
+                    return self._closed()
+                handle, temporary_name = tempfile.mkstemp(
+                    prefix=f".{destination.name}.", suffix=".snapshot", dir=destination.parent
+                )
+                temporary = Path(temporary_name)
+                try:
+                    import os
+
+                    os.close(handle)
+                    snapshot = sqlite3.connect(temporary)
+                    try:
+                        self._conn.backup(snapshot)
+                    finally:
+                        snapshot.close()
+                    payload = temporary.read_bytes()
+                    record_count = int(
+                        self._conn.execute(
+                            "SELECT COUNT(*) FROM memory_records WHERE forgotten = 0"
+                        ).fetchone()[0]
+                    )
+                finally:
+                    temporary.unlink(missing_ok=True)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if hasattr(os, "O_BINARY"):
+                flags |= os.O_BINARY
+            descriptor = os.open(destination, flags, 0o600)
+            try:
+                with os.fdopen(descriptor, "wb") as stream:
+                    descriptor = -1
+                    stream.write(payload)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+            finally:
+                if descriptor != -1:
+                    os.close(descriptor)
+            digest = hashlib.sha256(payload).hexdigest()
+            return Ok(ExportManifest(destination, record_count, digest))
+        except MemoryFailure as error:
+            return Err(error)
+        except FileExistsError as exc:
+            return _memory_error(FailureCode.CONFLICT, exc)
+        except (OSError, sqlite3.Error) as exc:
+            return _memory_error(FailureCode.BACKUP, exc)
+
+    def reset(self, confirmation: ResetConfirmation) -> Result[None, MemoryFailure]:
+        """Delete the active store contents after explicit bound confirmation."""
+        if not isinstance(confirmation, ResetConfirmation):
+            return _memory_error(FailureCode.VALIDATION)
+        if not confirmation.confirmed or confirmation.store_reference != self.store_reference:
+            return _memory_error(FailureCode.CONFLICT)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    connection.execute("UPDATE memory_records SET current_version_id = NULL")
+                    connection.execute("DROP TRIGGER IF EXISTS memory_versions_no_delete")
+                    connection.execute("DELETE FROM memory_versions")
+                    connection.execute("DELETE FROM memory_records")
+                    connection.execute("DELETE FROM topic_state")
+                    connection.execute("DELETE FROM profile_projections")
+                    connection.execute("DELETE FROM extraction_jobs")
+                    connection.execute("DELETE FROM sources")
+                    connection.execute("DELETE FROM exchanges")
+                    connection.execute(
+                        "CREATE TRIGGER memory_versions_no_delete "
+                        "BEFORE DELETE ON memory_versions BEGIN "
+                        "SELECT RAISE(ABORT, 'memory versions are immutable'); END"
+                    )
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+        return Ok(None)
+
     def forget(self, selector) -> Result[None, MemoryFailure]:
         """Mark matching records forgotten without deleting their history."""
         if selector is None or not any(
@@ -922,8 +1254,23 @@ class SqliteMemoryStore:
                         f"updated_at = ? WHERE {' OR '.join(clauses)}",
                         (format_timestamp(self._clock.now_utc()), *params),
                     )
+                    for projection_id, encoded_ids in connection.execute(
+                        "SELECT projection_id, supporting_record_ids_json FROM profile_projections"
+                    ).fetchall():
+                        supporting_ids = json.loads(encoded_ids)
+                        if not isinstance(supporting_ids, list):
+                            raise ValueError("profile projection metadata is invalid")
+                        remaining_ids = [
+                            value for value in supporting_ids if str(value) not in {str(item[0]) for item in rows}
+                        ]
+                        if remaining_ids != supporting_ids:
+                            connection.execute(
+                                "UPDATE profile_projections SET supporting_record_ids_json = ? "
+                                "WHERE projection_id = ?",
+                                (json.dumps(remaining_ids, separators=(",", ":")), projection_id),
+                            )
                     record_ids = tuple(RecordId(row[0]) for row in rows)
-            except sqlite3.Error as exc:
+            except (ValueError, TypeError, sqlite3.Error) as exc:
                 return _memory_error(FailureCode.STORAGE, exc)
         if record_ids and not self._notify_secondary_index("delete", record_ids):
             return _memory_error(FailureCode.INDEX)
@@ -954,6 +1301,235 @@ class SqliteMemoryStore:
             except sqlite3.Error as exc:
                 return _memory_error(FailureCode.STORAGE, exc)
         return Ok(None)
+
+    def recover_expired_extraction_leases(
+        self, now
+    ) -> Result[int, MemoryFailure]:
+        """Return abandoned leased jobs to the runnable queue atomically."""
+        try:
+            timestamp = format_timestamp(now)
+        except Exception as exc:
+            return _memory_error(FailureCode.VALIDATION, exc)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    changed = connection.execute(
+                        "UPDATE extraction_jobs SET status = 'queued', lease_owner = NULL, "
+                        "lease_until = NULL, next_attempt_at = ?, updated_at = ? "
+                        "WHERE status IN ('leased', 'in_progress') AND lease_until IS NOT NULL "
+                        "AND lease_until <= ?",
+                        (timestamp, timestamp, timestamp),
+                    ).rowcount
+                return Ok(int(changed))
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+
+    def claim_extraction(self, worker_id, now, lease_duration) -> Result[ExtractionJob | None, MemoryFailure]:
+        """Claim the oldest runnable extraction job using an immediate lease."""
+        if not isinstance(worker_id, str) or not worker_id.strip() or "\x00" in worker_id:
+            return _memory_error(FailureCode.VALIDATION)
+        if not isinstance(lease_duration, timedelta) or lease_duration.total_seconds() <= 0:
+            return _memory_error(FailureCode.VALIDATION)
+        try:
+            timestamp = format_timestamp(now)
+            lease_until = format_timestamp(now + lease_duration)
+        except Exception as exc:
+            return _memory_error(FailureCode.VALIDATION, exc)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    connection.execute(
+                        "UPDATE extraction_jobs SET status = 'queued', lease_owner = NULL, "
+                        "lease_until = NULL, next_attempt_at = ?, updated_at = ? "
+                        "WHERE status IN ('leased', 'in_progress') AND lease_until IS NOT NULL "
+                        "AND lease_until <= ?",
+                        (timestamp, timestamp, timestamp),
+                    )
+                    row = connection.execute(
+                        "SELECT job_id, exchange_id, status, attempt_count, created_at, updated_at, "
+                        "lease_owner, lease_until, next_attempt_at, failure_code "
+                        "FROM extraction_jobs WHERE (status = 'queued' OR "
+                        "(status = 'retry_waiting' AND (next_attempt_at IS NULL OR next_attempt_at <= ?))) "
+                        "ORDER BY COALESCE(next_attempt_at, created_at), created_at, job_id LIMIT 1",
+                        (timestamp,),
+                    ).fetchone()
+                    if row is None:
+                        return Ok(None)
+                    next_count = int(row[3]) + 1
+                    connection.execute(
+                        "UPDATE extraction_jobs SET status = 'leased', lease_owner = ?, "
+                        "lease_until = ?, attempt_count = ?, updated_at = ? WHERE job_id = ?",
+                        (worker_id, lease_until, next_count, timestamp, row[0]),
+                    )
+                    claimed = connection.execute(
+                        "SELECT job_id, exchange_id, status, attempt_count, created_at, updated_at, "
+                        "lease_owner, lease_until, next_attempt_at, failure_code "
+                        "FROM extraction_jobs WHERE job_id = ?", (row[0],)
+                    ).fetchone()
+                    job = _extraction_job_from_row(claimed) if claimed is not None else None
+                    if job is None:
+                        raise ValueError("stored extraction job is invalid")
+                    return Ok(job)
+            except ValueError as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+
+    def _owned_job(self, connection, job_id: ExtractionJobId, worker_id: str):
+        row = connection.execute(
+            "SELECT job_id, exchange_id, status, attempt_count, created_at, updated_at, "
+            "lease_owner, lease_until, next_attempt_at, failure_code "
+            "FROM extraction_jobs WHERE job_id = ? AND lease_owner = ?",
+            (str(job_id), worker_id),
+        ).fetchone()
+        return row
+
+    def release_extraction(self, job_id, worker_id, now) -> Result[None, MemoryFailure]:
+        """Release a live lease without changing the attempt count."""
+        if not isinstance(job_id, ExtractionJobId) or not isinstance(worker_id, str) or not worker_id.strip():
+            return _memory_error(FailureCode.VALIDATION)
+        try:
+            timestamp = format_timestamp(now)
+        except Exception as exc:
+            return _memory_error(FailureCode.VALIDATION, exc)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    row = self._owned_job(connection, job_id, worker_id)
+                    if row is None or row[2] not in ("leased", "in_progress"):
+                        return _memory_error(FailureCode.CONFLICT)
+                    connection.execute(
+                        "UPDATE extraction_jobs SET status = 'queued', lease_owner = NULL, "
+                        "lease_until = NULL, next_attempt_at = ?, updated_at = ? WHERE job_id = ?",
+                        (timestamp, timestamp, str(job_id)),
+                    )
+                return Ok(None)
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+
+    def schedule_extraction_retry(
+        self, job_id, worker_id, now, next_attempt_at, failure_code, dead_letter=False
+    ) -> Result[ExtractionJob, MemoryFailure]:
+        """Record a safe failure and either schedule or terminally dead-letter it."""
+        if not isinstance(job_id, ExtractionJobId) or not isinstance(worker_id, str) or not worker_id.strip():
+            return _memory_error(FailureCode.VALIDATION)
+        if not isinstance(failure_code, FailureCode) or not isinstance(dead_letter, bool):
+            return _memory_error(FailureCode.VALIDATION)
+        try:
+            timestamp = format_timestamp(now)
+            next_timestamp = format_timestamp(next_attempt_at)
+        except Exception as exc:
+            return _memory_error(FailureCode.VALIDATION, exc)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    row = self._owned_job(connection, job_id, worker_id)
+                    if row is None or row[2] not in ("leased", "in_progress"):
+                        return _memory_error(FailureCode.CONFLICT)
+                    status = "dead_letter" if dead_letter else "retry_waiting"
+                    connection.execute(
+                        "UPDATE extraction_jobs SET status = ?, lease_owner = NULL, lease_until = NULL, "
+                        "next_attempt_at = ?, failure_code = ?, updated_at = ? WHERE job_id = ?",
+                        (status, None if dead_letter else next_timestamp, failure_code.value, timestamp, str(job_id)),
+                    )
+                    updated = connection.execute(
+                        "SELECT job_id, exchange_id, status, attempt_count, created_at, updated_at, "
+                        "lease_owner, lease_until, next_attempt_at, failure_code "
+                        "FROM extraction_jobs WHERE job_id = ?", (str(job_id),)
+                    ).fetchone()
+                    job = _extraction_job_from_row(updated) if updated is not None else None
+                    if job is None:
+                        raise ValueError("stored extraction job is invalid")
+                    return Ok(job)
+            except ValueError as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+
+    def commit_extraction(
+        self, job_id, worker_id, exchange, records, sources, now, *, index_hook=None, profile_hook=None
+    ) -> Result[int, MemoryFailure]:
+        """Persist derived records, invoke hooks, and complete the job atomically."""
+        if not isinstance(job_id, ExtractionJobId) or not isinstance(worker_id, str) or not worker_id.strip():
+            return _memory_error(FailureCode.VALIDATION)
+        if not isinstance(exchange, Exchange) or not isinstance(records, list) or not isinstance(sources, list):
+            return _memory_error(FailureCode.VALIDATION)
+        if len(records) != len(sources) or any(not isinstance(item, MemoryRecord) for item in records):
+            return _memory_error(FailureCode.VALIDATION)
+        if any(not isinstance(item, MemorySource) for item in sources):
+            return _memory_error(FailureCode.VALIDATION)
+        if len({str(item.record_id) for item in records}) != len(records):
+            return _memory_error(FailureCode.VALIDATION)
+        if any(item.source_id != source.source_id or source.exchange_id != exchange.exchange_id for item, source in zip(records, sources)):
+            return _memory_error(FailureCode.VALIDATION)
+        try:
+            timestamp = format_timestamp(now)
+        except Exception as exc:
+            return _memory_error(FailureCode.VALIDATION, exc)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    job = self._owned_job(connection, job_id, worker_id)
+                    if job is None or job[2] not in ("leased", "in_progress"):
+                        return _memory_error(FailureCode.CONFLICT)
+                    if job[7] is not None and str(job[7]) <= timestamp:
+                        return _memory_error(FailureCode.CONFLICT)
+                    for record, source in zip(records, sources):
+                        if _has_plaintext_sensitive_data(source.provenance_label) or _has_plaintext_sensitive_data(record.subject_key) or _has_plaintext_sensitive_data(record.record_kind) or _has_plaintext_sensitive_data(record.topic_state.topic_key):
+                            return _memory_error(FailureCode.SENSITIVITY)
+                        _ensure_source(connection, source)
+                        if connection.execute("SELECT 1 FROM sources WHERE source_id = ?", (str(record.topic_state.source_id),)).fetchone() is None:
+                            raise ValueError("record topic source is unavailable")
+                        connection.execute(
+                            "INSERT INTO topic_state (topic_key, paused, source_id, updated_at) VALUES (?, ?, ?, ?) "
+                            "ON CONFLICT (topic_key) DO NOTHING",
+                            (record.topic_state.topic_key, int(record.topic_state.paused), str(record.topic_state.source_id), format_timestamp(record.topic_state.updated_at)),
+                        )
+                        connection.execute(
+                            "INSERT INTO memory_records (record_id, subject_key, record_kind, current_version_id, source_id, sensitivity, topic_key, lifecycle, forgotten, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)",
+                            (str(record.record_id), record.subject_key, record.record_kind, str(record.source_id), record.sensitivity.value, record.topic_state.topic_key, record.lifecycle.value, int(record.forgotten), format_timestamp(record.created_at), format_timestamp(record.updated_at)),
+                        )
+                        version = MemoryVersion(record.current_version_id, record.record_id, record.source_id, f"metadata:{record.current_version_id}", record.created_at, author=VersionAuthor.SYSTEM)
+                        connection.execute(
+                            "INSERT INTO memory_versions (version_id, record_id, encrypted_content, content_digest, supersedes_id, source_id, author, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)",
+                            (str(version.version_id), str(version.record_id), version.encrypted_content, version.content_digest, str(version.source_id), version.author.value, format_timestamp(version.created_at)),
+                        )
+                        connection.execute("UPDATE memory_records SET current_version_id = ? WHERE record_id = ?", (str(version.version_id), str(record.record_id)))
+                    frozen = tuple(records)
+                    if index_hook is not None:
+                        index_hook(connection, frozen)
+                    if profile_hook is not None:
+                        profile_hook(connection, frozen)
+                    connection.execute(
+                        "UPDATE extraction_jobs SET status = 'completed', lease_owner = NULL, lease_until = NULL, next_attempt_at = NULL, failure_code = NULL, updated_at = ? WHERE job_id = ?",
+                        (timestamp, str(job_id)),
+                    )
+                return Ok(len(records))
+            except MemoryFailure as error:
+                return _memory_error(error.failure_code, error)
+            except ValueError as exc:
+                return _memory_error(FailureCode.VALIDATION, exc)
+            except sqlite3.IntegrityError as exc:
+                return _memory_error(FailureCode.CONFLICT, exc)
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+            except Exception as exc:  # noqa: BLE001 - hooks are safe worker failures
+                return _memory_error(FailureCode.INDEX, exc)
+
+    # Compatibility names for adapters and callers that use explicit job terms.
+    claim_extraction_job = claim_extraction
+    recover_expired_leases = recover_expired_extraction_leases
+    release_extraction_job = release_extraction
 
     def close(self) -> None:
         with self._lock:

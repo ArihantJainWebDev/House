@@ -10,9 +10,13 @@ production keys are still protected by the platform provider in
 
 from __future__ import annotations
 
+import hashlib
 import hmac
+import os
 import secrets
 import struct
+import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Final, Generic, TypeVar
 
@@ -20,14 +24,19 @@ from mellow.memory.errors import FailureCode, MemoryFailure
 from mellow.memory.types import (
     Exchange,
     ExchangeId,
+    ExtractionJob,
+    ExtractionJobId,
     MemoryHit,
     MemoryQuery,
     MemoryRecord,
+    MemorySource,
     MemoryVersion,
     RecordId,
+    SourceId,
 )
 from mellow.ports.encryption import KeyProvider
 from mellow.ports.memory import ExportManifest, ForgetSelector, MemoryStore, ResetConfirmation
+from mellow.shared.types import Err, Ok
 
 MAGIC: Final[bytes] = b"M02-AESGCM\x01"
 NONCE_BYTES: Final[int] = 12
@@ -221,6 +230,15 @@ class AesGcmEncryptedStore(Generic[KeyProviderLike]):
     def schema_version(self) -> int:
         return self._schema_version
 
+    @property
+    def store_reference(self) -> str:
+        reference = getattr(self._backing_store, "store_reference", None)
+        if isinstance(reference, str) and reference:
+            return reference
+        if self._store_path is not None:
+            return f"encrypted:{self._store_path.absolute()}"
+        return f"encrypted:{self.key_reference}"
+
     def _load_key(self) -> bytes:
         if self._key is None:
             try:
@@ -288,25 +306,145 @@ class AesGcmEncryptedStore(Generic[KeyProviderLike]):
         return self._backing_store
 
     def append_exchange(self, exchange: Exchange) -> ExchangeId:
-        return self._delegate().append_exchange(exchange)
+        backing = self._delegate()
+        encrypted_append = getattr(backing, "append_encrypted_exchange", None)
+        if not callable(encrypted_append):
+            return backing.append_exchange(exchange)
+        return encrypted_append(
+            exchange,
+            lambda plaintext, role: self.encrypt_content(
+                plaintext,
+                record_id=str(exchange.exchange_id),
+                version_id=f"exchange-{role}",
+            ),
+        )
 
-    def append_record(self, record: MemoryRecord) -> RecordId:
-        return self._delegate().append_record(record)
+    def load_exchange(self, exchange_id: ExchangeId):
+        backing = self._delegate()
+        loader = getattr(backing, "load_exchange", None)
+        if not callable(loader):
+            raise MemoryFailure(FailureCode.STORAGE)
+        return loader(
+            exchange_id,
+            decryptor=lambda payload, role: self.decrypt_content(
+                bytes(payload),
+                record_id=str(exchange_id),
+                version_id=f"exchange-{role}",
+            ),
+        )
+
+    def recover_expired_extraction_leases(self, now):
+        return self._delegate().recover_expired_extraction_leases(now)
+
+    def claim_extraction(self, worker_id, now, lease_duration):
+        return self._delegate().claim_extraction(worker_id, now, lease_duration)
+
+    def release_extraction(self, job_id, worker_id, now):
+        return self._delegate().release_extraction(job_id, worker_id, now)
+
+    def schedule_extraction_retry(self, job_id, worker_id, now, next_attempt_at, failure_code, dead_letter=False):
+        return self._delegate().schedule_extraction_retry(
+            job_id, worker_id, now, next_attempt_at, failure_code, dead_letter
+        )
+
+    def commit_extraction(self, job_id, worker_id, exchange, records, sources, now, *, index_hook=None, profile_hook=None):
+        return self._delegate().commit_extraction(
+            job_id, worker_id, exchange, records, sources, now,
+            index_hook=index_hook, profile_hook=profile_hook,
+        )
+
+    def append_source(self, source: MemorySource) -> SourceId:
+        return self._delegate().append_source(source)
+
+    def enqueue_extraction(
+        self, exchange_id: ExchangeId, job_id: ExtractionJobId, queued_at: datetime
+    ) -> ExtractionJob:
+        return self._delegate().enqueue_extraction(exchange_id, job_id, queued_at)
+
+    def append_record(
+        self,
+        record: MemoryRecord,
+        *,
+        source: MemorySource | None = None,
+        version: MemoryVersion | None = None,
+    ) -> RecordId:
+        return self._delegate().append_record(record, source=source, version=version)
 
     def supersede(self, record_id: RecordId, version: MemoryVersion) -> None:
         self._delegate().supersede(record_id, version)
 
-    def query(self, query: MemoryQuery) -> list[MemoryHit]:
+    def list_versions(self, record_id: RecordId):
+        return self._delegate().list_versions(record_id)
+
+    def get_source(self, source_id: SourceId):
+        return self._delegate().get_source(source_id)
+
+    def query(self, query: MemoryQuery):
         return self._delegate().query(query)
 
-    def forget(self, selector: ForgetSelector) -> None:
-        self._delegate().forget(selector)
+    def forget(self, selector: ForgetSelector):
+        return self._delegate().forget(selector)
 
-    def export(self, destination: object) -> ExportManifest:
-        return self._delegate().export(destination)  # type: ignore[arg-type]
+    def export(self, destination: Path):
+        """Encrypt the canonical snapshot before publishing it at destination."""
+        if not isinstance(destination, Path):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        destination = destination.absolute()
+        if destination.exists():
+            return Err(MemoryFailure(FailureCode.CONFLICT))
+        parent = destination.parent
+        if not parent.exists() or not parent.is_dir():
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        temporary: Path | None = None
+        try:
+            handle, temporary_name = tempfile.mkstemp(
+                prefix=f".{destination.name}.", suffix=".canonical", dir=parent
+            )
+            os.close(handle)
+            temporary = Path(temporary_name)
+            temporary.unlink(missing_ok=True)
+            result = self._delegate().export(temporary)
+            if isinstance(result, Err):
+                return result
+            plaintext = temporary.read_bytes()
+            digest = result.value.content_digest
+            envelope = self.encrypt_content(
+                plaintext, record_id="export", version_id=digest
+            )
+            if destination.exists():
+                return Err(MemoryFailure(FailureCode.CONFLICT))
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if hasattr(os, "O_BINARY"):
+                flags |= os.O_BINARY
+            descriptor = os.open(destination, flags, 0o600)
+            try:
+                with os.fdopen(descriptor, "wb") as stream:
+                    descriptor = -1
+                    stream.write(envelope)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+            finally:
+                if descriptor != -1:
+                    os.close(descriptor)
+            return Ok(
+                ExportManifest(
+                    destination,
+                    result.value.record_count,
+                    hashlib.sha256(envelope).hexdigest(),
+                )
+            )
+        except MemoryFailure as error:
+            return Err(error)
+        except FileExistsError as exc:
+            return Err(MemoryFailure(FailureCode.CONFLICT, detail=exc))
+        except (OSError, TypeError) as exc:
+            return Err(MemoryFailure(FailureCode.BACKUP, detail=exc))
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
-    def reset(self, confirmation: ResetConfirmation) -> None:
-        self._delegate().reset(confirmation)
+    def reset(self, confirmation: ResetConfirmation):
+        return self._delegate().reset(confirmation)
 
 
 EncryptedStoreAdapter = AesGcmEncryptedStore
