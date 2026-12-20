@@ -14,6 +14,8 @@ from math import ceil
 
 from mellow.domain.self_model.manifest import CapabilityManifest
 from mellow.domain.time_context import TimeContext
+from mellow.memory.types import LifecycleState, MemoryHit, ProfileProjection, SensitivityClass
+from mellow.profile.projector import SafeProfileSummary
 from mellow.ports.chat_model import Message, ModelRequest, ModelTask, ToolSpec
 from mellow.shared.errors import ValidationError
 from mellow.shared.types import Err, Ok, Result
@@ -72,7 +74,46 @@ def estimate_manifest_tokens(manifest: CapabilityManifest) -> int:
     return _text_tokens(json.dumps(payload, sort_keys=True, separators=(",", ":")))
 
 
-def _serialize_system(persona: str, manifest: CapabilityManifest, time_context: TimeContext) -> str:
+def _profile_entry(profile: SafeProfileSummary | ProfileProjection) -> dict[str, object]:
+    if isinstance(profile, SafeProfileSummary):
+        return {
+            "field": profile.field_name,
+            "summary": profile.summary,
+            "supporting_record_ids": [str(item) for item in profile.supporting_record_ids],
+        }
+    if isinstance(profile, ProfileProjection):
+        return {
+            "field": profile.field_name,
+            "summary": f"{profile.field_name}: supported by {len(profile.supporting_record_ids)} Owner record(s)",
+            "supporting_record_ids": [str(item) for item in profile.supporting_record_ids],
+        }
+    raise ValidationError("profile contains an invalid value", code="context_invalid_profile")
+
+
+def _memory_entry(hit: MemoryHit) -> dict[str, object]:
+    if not isinstance(hit, MemoryHit):
+        raise ValidationError("memory context contains an invalid value", code="context_invalid_memory")
+    if hit.lifecycle is LifecycleState.FORGOTTEN or hit.sensitivity is not SensitivityClass.NORMAL:
+        raise ValidationError("memory context contains ineligible data", code="context_ineligible_memory")
+    return {
+        "record_id": str(hit.record_id),
+        "version_id": str(hit.version_id),
+        "source_id": str(hit.source_id),
+        "subject": hit.subject_key,
+        "kind": hit.record_kind,
+        "relevance": hit.relevance_score,
+        "created_at": hit.created_at.isoformat(),
+        "summary": hit.safe_summary,
+    }
+
+
+def _serialize_system(
+    persona: str,
+    manifest: CapabilityManifest,
+    time_context: TimeContext,
+    profile: Sequence[SafeProfileSummary | ProfileProjection],
+    memories: Sequence[MemoryHit],
+) -> str:
     elapsed: float | None
     if time_context.elapsed_since_previous is None:
         elapsed = None
@@ -80,6 +121,8 @@ def _serialize_system(persona: str, manifest: CapabilityManifest, time_context: 
         elapsed = time_context.elapsed_since_previous.total_seconds()
     payload = {
         "persona": persona,
+        "profile": [_profile_entry(item) for item in profile],
+        "retrieved_memory": [_memory_entry(item) for item in memories],
         "capability_manifest": {
             "schema_version": manifest.schema_version,
             "capabilities": [
@@ -150,6 +193,8 @@ class ContextAssembler:
         time_context: TimeContext,
         recent_turns: Iterable[Message],
         current_message: Message,
+        profile: Iterable[SafeProfileSummary | ProfileProjection] = (),
+        memories: Iterable[MemoryHit] = (),
         tools: Iterable[ToolSpec] = (),
         task: ModelTask = ModelTask.CHAT,
     ) -> Result[AssembledContext, ValidationError]:
@@ -166,13 +211,26 @@ class ContextAssembler:
             prior = tuple(recent_turns)
             if any(not isinstance(message, Message) for message in prior):
                 raise ValidationError("recent turns must contain Message values", code="context_invalid_turns")
+            profile_items = tuple(profile)
+            if any(not isinstance(item, (SafeProfileSummary, ProfileProjection)) for item in profile_items):
+                raise ValidationError("profile must contain safe projection values", code="context_invalid_profile")
+            memory_items = tuple(memories)
+            if any(not isinstance(item, MemoryHit) for item in memory_items):
+                raise ValidationError("memories must contain MemoryHit values", code="context_invalid_memory")
+            if any(item.lifecycle is LifecycleState.FORGOTTEN for item in memory_items):
+                memory_items = tuple(item for item in memory_items if item.lifecycle is not LifecycleState.FORGOTTEN)
+            if any(item.sensitivity is not SensitivityClass.NORMAL for item in memory_items):
+                memory_items = tuple(item for item in memory_items if item.sensitivity is SensitivityClass.NORMAL)
             available_tools = tuple(tools)
             if any(not isinstance(tool, ToolSpec) for tool in available_tools):
                 raise ValidationError("tools must contain ToolSpec values", code="context_invalid_tools")
             ordered_tools = tuple(sorted(available_tools, key=lambda tool: tool.name))
-            system = Message("system", _serialize_system(self._persona, manifest, time_context))
+            ordered_memories = tuple(
+                sorted(memory_items, key=lambda item: (-item.relevance_score, -item.created_at.timestamp(), str(item.record_id)))
+            )
+            base_system = Message("system", _serialize_system(self._persona, manifest, time_context, profile_items, ()))
             current_cost = estimate_message_tokens(current_message)
-            fixed_cost = estimate_message_tokens(system) + current_cost + _estimate_tools(ordered_tools)
+            fixed_cost = estimate_message_tokens(base_system) + current_cost + _estimate_tools(ordered_tools)
             if fixed_cost > self._token_budget:
                 raise ValidationError(
                     "system and current message exceed token budget", code="context_budget_exceeded"
@@ -186,8 +244,29 @@ class ContextAssembler:
                     kept_reversed.append(message)
                     remaining -= cost
             kept = tuple(reversed(kept_reversed))
+            selected_memories: list[MemoryHit] = []
+            for candidate in ordered_memories:
+                proposed = tuple((*selected_memories, candidate))
+                proposed_system = Message(
+                    "system", _serialize_system(self._persona, manifest, time_context, profile_items, proposed)
+                )
+                proposed_cost = (
+                    estimate_message_tokens(proposed_system)
+                    + sum(estimate_message_tokens(message) for message in kept)
+                    + current_cost
+                    + _estimate_tools(ordered_tools)
+                )
+                if proposed_cost <= self._token_budget:
+                    selected_memories.append(candidate)
+
+            system = Message(
+                "system",
+                _serialize_system(self._persona, manifest, time_context, profile_items, tuple(selected_memories)),
+            )
             messages = (system, *kept, current_message)
             estimated = sum(estimate_message_tokens(message) for message in messages) + _estimate_tools(ordered_tools)
+            if estimated > self._token_budget:
+                raise ValidationError("context exceeds token budget", code="context_budget_exceeded")
             return Ok(
                 AssembledContext(
                     request=ModelRequest(task=task, messages=messages, tools=ordered_tools),

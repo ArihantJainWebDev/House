@@ -20,6 +20,7 @@ from mellow.memory.types import (
     Exchange,
     ExchangeId,
     ExtractionJobId,
+    CommandId,
     MemoryHit,
     MemoryInspection,
     MemoryQuery,
@@ -29,6 +30,8 @@ from mellow.memory.types import (
     RecordId,
     SourceId,
     SourceKind,
+    TopicState,
+    normalize_topic_key,
 )
 from mellow.ports.memory import (
     ExportManifest,
@@ -306,6 +309,86 @@ class MemoryService:
             f"{type(self._store).__module__}.{type(self._store).__qualname__}:{id(self._store)}".encode()
         ).hexdigest()[:32]
         return f"memory-store:{digest}"
+
+    def topic_state(
+        self, topic_key: str
+    ) -> Result[TopicState | None, MemoryFailure]:
+        """Return one store-scoped topic state using its normalized key."""
+        if not isinstance(topic_key, str):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            normalized = normalize_topic_key(topic_key)
+            return self._store.get_topic_state(normalized)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - safe application boundary
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+
+    def _change_topic_state(
+        self,
+        topic_key: str,
+        command_id: CommandId,
+        *,
+        paused: bool,
+        provenance_label: str,
+    ) -> Result[TopicState, MemoryFailure]:
+        """Apply one explicit Owner pause/resume transition atomically."""
+        if not isinstance(topic_key, str) or not isinstance(command_id, CommandId):
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            normalized = normalize_topic_key(topic_key)
+            now = self._clock.now_utc()
+            # Source IDs are deterministic for a command/action pair. Repeating
+            # the same command therefore reuses its source and is idempotent.
+            digest = hashlib.sha256(
+                f"topic:{'pause' if paused else 'resume'}:{command_id}".encode("utf-8")
+            ).hexdigest()[:32]
+            source = MemorySource(
+                SourceId(f"topic-command-{digest}"),
+                SourceKind.OWNER_COMMAND,
+                now,
+                command_id=command_id,
+                provenance_label=provenance_label,
+            )
+            state = TopicState(normalized, paused, source.source_id, now)
+            result = self._store.set_topic_state(state, source)
+            if isinstance(result, Err):
+                return result
+            return Ok(result.value)
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - validation/storage details stay safe
+            return Err(MemoryFailure(FailureCode.VALIDATION, detail=exc))
+
+    def pause_topic(
+        self,
+        topic_key: str,
+        command_id: CommandId,
+        *,
+        provenance_label: str = "owner pause",
+    ) -> Result[TopicState, MemoryFailure]:
+        """Pause proactive retrieval for a topic without deleting its records."""
+        return self._change_topic_state(
+            topic_key,
+            command_id,
+            paused=True,
+            provenance_label=provenance_label,
+        )
+
+    def resume_topic(
+        self,
+        topic_key: str,
+        command_id: CommandId,
+        *,
+        provenance_label: str = "owner resume",
+    ) -> Result[TopicState, MemoryFailure]:
+        """Restore proactive retrieval eligibility for a topic."""
+        return self._change_topic_state(
+            topic_key,
+            command_id,
+            paused=False,
+            provenance_label=provenance_label,
+        )
 
     def inspect(
         self,

@@ -20,8 +20,12 @@ from mellow.domain.time_context import TimeContext, TimeContextProvider
 from mellow.domain.tooling.registry import ToolRegistry
 from mellow.domain.trace.emitter import RequestTrace, TraceEmitter, trace_scope
 from mellow.domain.trace.events import EventKind
+from mellow.memory.types import MemoryQuery
 from mellow.ports.chat_model import Completed as ModelCompleted
 from mellow.ports.chat_model import ErrorEvent, Message, TextDelta as ModelTextDelta, ToolCall, ToolCallEvent, ToolSpec as ModelToolSpec
+from mellow.ports.privacy import SensitivityGate
+from mellow.ports.retrieval import RetrievalService
+from mellow.profile.projector import SafeProfileSummary
 from mellow.ports.tool import ToolContext, ToolResult
 from mellow.shared.ids import new_request_id, new_trace_id
 from mellow.shared.types import Err, Ok
@@ -111,6 +115,9 @@ class ReasoningLoop:
         *,
         max_tool_rounds: int = 5,
         trace_emitter: TraceEmitter | None = None,
+        retrieval_service: RetrievalService | None = None,
+        profile_provider: Callable[[], Iterable[SafeProfileSummary]] | None = None,
+        sensitivity_gate: SensitivityGate | None = None,
     ) -> None:
         if not isinstance(max_tool_rounds, int) or isinstance(max_tool_rounds, bool) or max_tool_rounds < 0:
             raise ValueError("max_tool_rounds must be a non-negative integer")
@@ -120,6 +127,9 @@ class ReasoningLoop:
         self._time_context = time_context
         self._max_tool_rounds = max_tool_rounds
         self._trace_emitter = trace_emitter
+        self._retrieval_service = retrieval_service
+        self._profile_provider = profile_provider
+        self._sensitivity_gate = sensitivity_gate
 
     def _capture_time(self) -> TimeContext | Any:
         value = self._time_context.capture() if isinstance(self._time_context, TimeContextProvider) else self._time_context()
@@ -160,6 +170,8 @@ class ReasoningLoop:
         request_id: str | None = None,
         trace_id: str | None = None,
         state: ConversationState | None = None,
+        direct_topic: bool = False,
+        topic_key: str | None = None,
     ) -> AsyncIterator[ReasoningEvent]:
         trace = self._trace_emitter.begin() if self._trace_emitter is not None else None
         effective_trace_id = str(trace.trace_id) if trace is not None else trace_id
@@ -170,13 +182,15 @@ class ReasoningLoop:
         if scope is None:
             async for event in self._handle(current, manifest=manifest, recent_turns=recent_turns,
                                             available_tools=available_tools, request_id=request_id,
-                                            trace_id=operational_trace_id, state=state, trace=None):
+                                            trace_id=operational_trace_id, state=state, trace=None,
+                                            direct_topic=direct_topic, topic_key=topic_key):
                 yield self._with_trace(event, effective_trace_id)
             return
         with scope:
             async for event in self._handle(current, manifest=manifest, recent_turns=recent_turns,
                                             available_tools=available_tools, request_id=request_id,
-                                            trace_id=operational_trace_id, state=state, trace=trace):
+                                            trace_id=operational_trace_id, state=state, trace=trace,
+                                            direct_topic=direct_topic, topic_key=topic_key):
                 yield self._with_trace(event, effective_trace_id)
 
     async def _handle(
@@ -190,6 +204,8 @@ class ReasoningLoop:
         trace_id: str,
         state: ConversationState | None,
         trace: RequestTrace | None,
+        direct_topic: bool,
+        topic_key: str | None,
     ) -> AsyncIterator[ReasoningEvent]:
         if current.role != "user":
             self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": "context_invalid_current"})
@@ -204,8 +220,25 @@ class ReasoningLoop:
                 self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": code})
                 yield Failed(code, safe_message="The request context is unavailable.")
                 return
+            if self._sensitivity_gate is not None:
+                decision = self._sensitivity_gate.assess(current.content)
+                if decision.route_local or decision.redacted:
+                    self._emit(trace, EventKind.REPLY_INCOMPLETE, {
+                        "reason": "sensitivity", "chars": 0, "chunks": 0,
+                        "error_code": "sensitivity_local_required",
+                    })
+                    yield Failed("sensitivity_local_required", safe_message="This request requires local handling.")
+                    return
+            profile = tuple(self._profile_provider() if self._profile_provider is not None else ())
+            memories = ()
+            if self._retrieval_service is not None:
+                memories = tuple(self._retrieval_service.retrieve(MemoryQuery(
+                    topic_key=topic_key,
+                    direct_question=direct_topic,
+                    limit=1_000,
+                )))
             context = self._assembler.assemble(manifest=manifest, time_context=captured, recent_turns=turns,
-                                               current_message=current, tools=tools)
+                                               current_message=current, profile=profile, memories=memories, tools=tools)
             if isinstance(context, Err):
                 self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": context.error.code})
                 yield Failed(context.error.code, safe_message="The request context is invalid.")
@@ -305,7 +338,8 @@ class ReasoningLoop:
                 yield Failed("tool_round_limit", safe_message="The tool round limit was reached.")
                 return
             assembled = self._assembler.assemble(manifest=manifest, time_context=captured, recent_turns=turns,
-                                                 current_message=current, tools=() if force_final else tools)
+                                                 current_message=current, profile=profile, memories=memories,
+                                                 tools=() if force_final else tools)
             if isinstance(assembled, Err):
                 self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": len("".join(total_text)), "chunks": chunks, "error_code": assembled.error.code})
                 yield Failed(assembled.error.code, safe_message="The request context is invalid.")

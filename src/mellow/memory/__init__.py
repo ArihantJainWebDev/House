@@ -33,6 +33,7 @@ from mellow.memory.types import (
     SourceKind,
     TopicState,
     VersionAuthor,
+    normalize_topic_key,
 )
 
 __all__ = [
@@ -74,4 +75,5 @@ __all__ = [
     "SourceKind",
     "TopicState",
     "VersionAuthor",
+    "normalize_topic_key",
 ]

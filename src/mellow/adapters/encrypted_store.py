@@ -353,6 +353,13 @@ class AesGcmEncryptedStore(Generic[KeyProviderLike]):
             index_hook=index_hook, profile_hook=profile_hook,
         )
 
+    def set_profile_projector(self, projector) -> None:
+        """Forward transactional profile hooks to the canonical store."""
+        setter = getattr(self._delegate(), "set_profile_projector", None)
+        if not callable(setter):
+            raise MemoryFailure(FailureCode.STORAGE)
+        setter(projector)
+
     def append_source(self, source: MemorySource) -> SourceId:
         return self._delegate().append_source(source)
 

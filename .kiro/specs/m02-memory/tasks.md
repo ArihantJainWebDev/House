@@ -115,29 +115,29 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
   - _Depends on:_ 3.2, 3.3, 3.4
   - _Requirements:_ 1.1, 1.4, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6
 
-- [-] 3.6 **CP2 checkpoint.** Run memory-service tests against a fresh store, demonstrate correction and forgetting through store state, confirm Private Mode creates no exchange or extraction job, write `docs/evidence/m02-cp2-memory-controls.md`, commit `checkpoint(m02): add memory service and extraction worker`, and push.
+- [x] 3.6 **CP2 checkpoint.** Run memory-service tests against a fresh store, demonstrate correction and forgetting through store state, confirm Private Mode creates no exchange or extraction job, write `docs/evidence/m02-cp2-memory-controls.md`, commit `checkpoint(m02): add memory service and extraction worker`, and push.
   - _Depends on:_ 3.5
   - _Requirements:_ 1.1, 1.4, 1.7, 2.2, 2.3, 2.5, 2.6
 
 ### 4. Profile projection and topic pause/resume (CP3)
 
-- [~] 4.1 Implement `ProfileProjector` and the profile projection store. Derive identity, activities, likes, and dislikes only from current, non-forgotten Owner records; retain supporting record IDs; update projections transactionally after correction or forgetting; expose safe profile summaries for context.
+- [x] 4.1 Implement `ProfileProjector` and the profile projection store. Derive identity, activities, likes, and dislikes only from current, non-forgotten Owner records; retain supporting record IDs; update projections transactionally after correction or forgetting; expose safe profile summaries for context.
   - _Depends on:_ 3.1, 2.2
   - _Requirements:_ 6.1, 6.4
 
-- [~] 4.2 Implement topic state commands for pause and resume with normalized topic keys, Owner command sources, and explicit state transitions. Pausing changes proactive retrieval eligibility without deleting records; direct Owner questions may override the pause.
+- [x] 4.2 Implement topic state commands for pause and resume with normalized topic keys, Owner command sources, and explicit state transitions. Pausing changes proactive retrieval eligibility without deleting records; direct Owner questions may override the pause.
   - _Depends on:_ 3.2, 2.2
   - _Requirements:_ 7.1, 7.2, 7.3
 
-- [~] 4.3 Integrate Profile and Topic State into context assembly and retrieval filters. Include the current Profile in every reply context, exclude paused topics from proactive mentions, and allow a direct-topic retrieval mode without bypassing forget or sensitivity rules.
+- [x] 4.3 Integrate Profile and Topic State into context assembly and retrieval filters. Include the current Profile in every reply context, exclude paused topics from proactive mentions, and allow a direct-topic retrieval mode without bypassing forget or sensitivity rules.
   - _Depends on:_ 4.1, 4.2, 5.1, 1.3
   - _Requirements:_ 6.2, 6.3, 6.4, 7.1, 7.2, 7.3
 
-- [~] 4.4 Write profile and topic tests covering projection equivalence, supporting-source citations, correction/forget updates, pause retention, direct-question override, resume restoration, and profile inclusion in every assembled reply context.
+- [x] 4.4 Write profile and topic tests covering projection equivalence, supporting-source citations, correction/forget updates, pause retention, direct-question override, resume restoration, and profile inclusion in every assembled reply context.
   - _Depends on:_ 4.3
   - _Requirements:_ 6.1, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3
 
-- [~] 4.5 **CP3 checkpoint.** Run profile and topic tests, inspect a corrected and forgotten profile projection, verify pause/resume does not delete records, write `docs/evidence/m02-cp3-profile-topics.md`, commit `checkpoint(m02): add profile and topic controls`, and push.
+- [x] 4.5 **CP3 checkpoint.** Run profile and topic tests, inspect a corrected and forgotten profile projection, verify pause/resume does not delete records, write `docs/evidence/m02-cp3-profile-topics.md`, commit `checkpoint(m02): add profile and topic controls`, and push.
   - _Depends on:_ 4.4
   - _Requirements:_ 6.1, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3
 

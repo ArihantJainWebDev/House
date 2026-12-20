@@ -300,6 +300,11 @@
         "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797714686442
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797714814131
       }
     ],
     "4.1 Implement `ProfileProjector` and the profile projection store. Derive identity, activities, likes, and dislikes only from current, non-forgotten Owner records; retain supporting record IDs; update projections transactionally after correction or forgetting; expose safe profile summaries for context.": [
@@ -307,6 +312,16 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709556468
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797714820753
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797715264256
       }
     ],
     "4.2 Implement topic state commands for pause and resume with normalized topic keys, Owner command sources, and explicit state transitions. Pausing changes proactive retrieval eligibility without deleting records; direct Owner questions may override the pause.": [
@@ -314,6 +329,16 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709556568
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797714821681
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797715264470
       }
     ],
     "4.3 Integrate Profile and Topic State into context assembly and retrieval filters. Include the current Profile in every reply context, exclude paused topics from proactive mentions, and allow a direct-topic retrieval mode without bypassing forget or sensitivity rules.": [
@@ -321,6 +346,16 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709556629
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797715271193
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797715915489
       }
     ],
     "4.4 Write profile and topic tests covering projection equivalence, supporting-source citations, correction/forget updates, pause retention, direct-question override, resume restoration, and profile inclusion in every assembled reply context.": [
@@ -328,6 +363,16 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709556690
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797715922228
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797716126879
       }
     ],
     "4.5 **CP3 checkpoint.** Run profile and topic tests, inspect a corrected and forgotten profile projection, verify pause/resume does not delete records, write `docs/evidence/m02-cp3-profile-topics.md`, commit `checkpoint(m02): add profile and topic controls`, and push.": [
@@ -335,6 +380,11 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709556752
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797716141977
       }
     ],
     "5.1 Implement retrieval ports and adapters for normalized full-text and vector candidates. Add local embedding calls through `Embedder`, vector persistence through `VectorIndex`, delete/update hooks for forgotten and superseded records, and deterministic candidate metadata without Hosted Model embeddings.": [

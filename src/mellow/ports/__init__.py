@@ -16,6 +16,7 @@ from mellow.ports.memory import (
     ResetConfirmation,
 )
 from mellow.ports.privacy import SensitivityDecision, SensitivityGate
+from mellow.ports.profile import ProfileProjectionStore
 from mellow.ports.provider import Provider
 from mellow.ports.quota import QuotaLedgerStore
 from mellow.ports.retrieval import Embedder, Hit, IndexFilter, RetrievalQuery, RetrievalService, Vector, VectorIndex, VectorItem
@@ -36,6 +37,7 @@ __all__ = [
     "MemoryExtractor",
     "MemoryStore",
     "Provider",
+    "ProfileProjectionStore",
     "ProtectedKey",
     "QuotaLedgerStore",
     "ResetConfirmation",

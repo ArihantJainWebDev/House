@@ -40,6 +40,14 @@ def _required_text(value: str) -> str:
     return value
 
 
+def normalize_topic_key(value: str) -> str:
+    """Return the stable key used for topic state and retrieval filters."""
+    topic = _required_text(value).strip().casefold()
+    if not topic:
+        raise _invalid()
+    return topic
+
+
 def _optional_text(value: str | None) -> str | None:
     if value is None:
         return None
@@ -202,8 +210,8 @@ class TopicState:
     updated_at: datetime
 
     def __post_init__(self) -> None:
-        topic = _required_text(self.topic_key).strip().casefold()
-        if not topic or not isinstance(self.paused, bool) or not isinstance(self.source_id, SourceId):
+        topic = normalize_topic_key(self.topic_key)
+        if not isinstance(self.paused, bool) or not isinstance(self.source_id, SourceId):
             raise _invalid()
         object.__setattr__(self, "topic_key", topic)
         object.__setattr__(self, "updated_at", _utc(self.updated_at))
@@ -337,7 +345,7 @@ class MemoryQuery:
         if version is not None:
             object.__setattr__(self, "version_id", version.strip())
         if topic is not None:
-            object.__setattr__(self, "topic_key", topic.strip().casefold())
+            object.__setattr__(self, "topic_key", normalize_topic_key(topic))
         if not isinstance(self.limit, int) or isinstance(self.limit, bool) or self.limit < 1:
             raise _invalid()
         if not isinstance(self.include_forgotten, bool) or not isinstance(self.direct_question, bool):
@@ -359,6 +367,8 @@ class MemoryHit:
     lifecycle: LifecycleState = LifecycleState.ACTIVE
     token_count: int = 0
     safe_summary: str = ""
+    subject_key: str = ""
+    record_kind: str = ""
 
     def __post_init__(self) -> None:
         if not isinstance(self.record_id, RecordId) or not isinstance(self.version_id, MemoryVersionId):
@@ -374,7 +384,11 @@ class MemoryHit:
         if not isinstance(self.token_count, int) or isinstance(self.token_count, bool) or self.token_count < 0:
             raise _invalid()
         _safe_text(self.safe_summary)
+        _safe_text(self.subject_key)
+        _safe_text(self.record_kind)
         object.__setattr__(self, "created_at", _utc(self.created_at))
+        object.__setattr__(self, "subject_key", self.subject_key.strip().casefold())
+        object.__setattr__(self, "record_kind", self.record_kind.strip().casefold())
 
 
 @dataclass(frozen=True, slots=True)
@@ -541,6 +555,7 @@ __all__ = [
     "MemoryVersion",
     "MemoryVersionId",
     "MemoryLifecycleState",
+    "normalize_topic_key",
     "OpaqueId",
     "ProfileProjection",
     "ProfileProjectionId",

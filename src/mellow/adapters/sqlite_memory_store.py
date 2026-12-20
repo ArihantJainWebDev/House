@@ -50,6 +50,7 @@ from mellow.memory.types import (
     SourceKind,
     TopicState,
     VersionAuthor,
+    normalize_topic_key,
 )
 from mellow.memory.errors import FailureCode, MemoryFailure
 from mellow.ports.memory import ExportManifest, ForgetSelector, ResetConfirmation
@@ -483,12 +484,14 @@ class SqliteMemoryStore:
         clock: Clock,
         store_path: Path | None = None,
         secondary_index: object | None = None,
+        profile_projector: Callable[[object], None] | None = None,
     ) -> None:
         self._conn: sqlite3.Connection | None = connection
         self._store_path = store_path
         self._backups = backups
         self._clock = clock
         self._secondary_index = secondary_index
+        self._profile_projector = profile_projector
         self._lock = threading.RLock()
 
     @classmethod
@@ -500,6 +503,7 @@ class SqliteMemoryStore:
         migrations: Sequence[Migration] = MIGRATIONS,
         busy_timeout_ms: int = DEFAULT_BUSY_TIMEOUT_MS,
         secondary_index: object | None = None,
+        profile_projector: Callable[[object], None] | None = None,
     ) -> Result[Self, MemoryFailure]:
         runner = MigrationRunner(tuple(migrations))
         database = Path(path)
@@ -523,6 +527,7 @@ class SqliteMemoryStore:
                 clock=clock,
                 store_path=database,
                 secondary_index=secondary_index,
+                profile_projector=profile_projector,
             )
         )
 
@@ -568,6 +573,13 @@ class SqliteMemoryStore:
                 except BaseException:
                     _rollback(connection)
                     raise
+
+    def set_profile_projector(self, projector: Callable[[object], None] | None) -> None:
+        """Register the profile rebuild callback used inside write transactions."""
+        if projector is not None and not callable(projector):
+            raise TypeError("profile projector must be callable")
+        with self._lock:
+            self._profile_projector = projector
 
     # --- canonical append-only memory operations -------------------------
 
@@ -932,6 +944,10 @@ class SqliteMemoryStore:
                         "UPDATE memory_records SET current_version_id = ? WHERE record_id = ?",
                         (str(version.version_id), str(record.record_id)),
                     )
+                    if self._profile_projector is not None:
+                        self._profile_projector(connection)
+            except MemoryFailure as error:
+                return _memory_error(error.failure_code, error)
             except ValueError as exc:
                 return _memory_error(FailureCode.VALIDATION, exc)
             except sqlite3.IntegrityError as exc:
@@ -978,6 +994,10 @@ class SqliteMemoryStore:
                         "WHERE record_id = ?",
                         (str(version.version_id), format_timestamp(version.created_at), str(version.record_id)),
                     )
+                    if self._profile_projector is not None:
+                        self._profile_projector(connection)
+            except MemoryFailure as error:
+                return _memory_error(error.failure_code, error)
             except ValueError as exc:
                 return _memory_error(FailureCode.VALIDATION, exc)
             except sqlite3.IntegrityError as exc:
@@ -1060,7 +1080,7 @@ class SqliteMemoryStore:
             hits.append(
                 MemoryHit(
                     RecordId(row[0]), MemoryVersionId(row[1]), SourceId(row[2]), score,
-                    timestamp, sensitivity, lifecycle, 0, "",
+                    timestamp, sensitivity, lifecycle, 0, "", row[6], row[7],
                 )
             )
         return Ok(hits)
@@ -1132,6 +1152,72 @@ class SqliteMemoryStore:
             )
         except Exception as exc:  # noqa: BLE001 - malformed rows are safe failures
             return _memory_error(FailureCode.STORAGE, exc)
+
+    def get_topic_state(self, topic_key: str) -> Result[TopicState | None, MemoryFailure]:
+        """Read one normalized topic state without exposing stored content."""
+        if not isinstance(topic_key, str):
+            return _memory_error(FailureCode.VALIDATION)
+        try:
+            normalized = normalize_topic_key(topic_key)
+        except Exception as exc:  # noqa: BLE001 - domain validation is typed
+            return _memory_error(FailureCode.VALIDATION, exc)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                row = self._conn.execute(
+                    "SELECT paused, source_id, updated_at FROM topic_state WHERE topic_key = ?",
+                    (normalized,),
+                ).fetchone()
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+        if row is None:
+            return Ok(None)
+        timestamp = _record_time(row[2])
+        if timestamp is None:
+            return _memory_error(FailureCode.STORAGE)
+        try:
+            return Ok(TopicState(normalized, bool(row[0]), SourceId(row[1]), timestamp))
+        except Exception as exc:  # noqa: BLE001 - malformed rows are safe failures
+            return _memory_error(FailureCode.STORAGE, exc)
+
+    def set_topic_state(
+        self, topic_state: TopicState, source: MemorySource
+    ) -> Result[TopicState, MemoryFailure]:
+        """Atomically append an Owner command source and transition topic state."""
+        if not isinstance(topic_state, TopicState) or not isinstance(source, MemorySource):
+            return _memory_error(FailureCode.VALIDATION)
+        if source.source_kind is not SourceKind.OWNER_COMMAND or source.command_id is None:
+            return _memory_error(FailureCode.VALIDATION)
+        if topic_state.source_id != source.source_id:
+            return _memory_error(FailureCode.VALIDATION)
+        if _has_plaintext_sensitive_data(topic_state.topic_key) or _has_plaintext_sensitive_data(
+            source.provenance_label
+        ):
+            return _memory_error(FailureCode.SENSITIVITY)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    _ensure_source(connection, source)
+                    connection.execute(
+                        "INSERT INTO topic_state (topic_key, paused, source_id, updated_at) "
+                        "VALUES (?, ?, ?, ?) "
+                        "ON CONFLICT (topic_key) DO UPDATE SET paused = excluded.paused, "
+                        "source_id = excluded.source_id, updated_at = excluded.updated_at",
+                        (
+                            topic_state.topic_key,
+                            int(topic_state.paused),
+                            str(topic_state.source_id),
+                            format_timestamp(topic_state.updated_at),
+                        ),
+                    )
+            except sqlite3.IntegrityError as exc:
+                return _memory_error(FailureCode.CONFLICT, exc)
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+        return Ok(topic_state)
 
     def export(self, destination: Path) -> Result[ExportManifest, MemoryFailure]:
         """Write a new local SQLite snapshot without replacing an existing path."""
@@ -1269,6 +1355,8 @@ class SqliteMemoryStore:
                                 "WHERE projection_id = ?",
                                 (json.dumps(remaining_ids, separators=(",", ":")), projection_id),
                             )
+                    if self._profile_projector is not None:
+                        self._profile_projector(connection)
                     record_ids = tuple(RecordId(row[0]) for row in rows)
             except (ValueError, TypeError, sqlite3.Error) as exc:
                 return _memory_error(FailureCode.STORAGE, exc)

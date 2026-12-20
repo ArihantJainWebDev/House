@@ -15,6 +15,8 @@ from typing import Any, Callable
 from mellow.adapters.http_model import HttpChatModel, default_base_url
 from mellow.adapters.provider_fake import ScriptedChatModel, text_reply
 from mellow.adapters.sqlite_trace_store import SqliteTraceStore
+from mellow.adapters.sqlite_memory_store import SqliteMemoryStore
+from mellow.adapters.sqlite_profile_store import SqliteProfileProjectionStore
 from mellow.adapters.system_clock import SystemClock
 from mellow.application.context_assembler import ContextAssembler
 from mellow.application.queries import QueryContext, get_capability_manifest, get_health_report
@@ -31,6 +33,8 @@ from mellow.domain.trace.redaction import Redactor
 from mellow.features.capability_status import register as register_capability_status
 from mellow.features.screen_stub import register as register_screen_stub
 from mellow.interfaces.api.app import create_app as create_api_app
+from mellow.profile.projector import ProfileProjector
+from mellow.retrieval import MemoryRetrievalService
 from mellow.ports.chat_model import ModelRef, ModelTask
 from mellow.ports.health import HealthCheck, HealthStatus
 from mellow.shared.errors import ConfigurationError, MellowError
@@ -58,6 +62,7 @@ class CoreApplication:
     query_context: QueryContext
     manifest: CapabilityManifest
     trace_store: SqliteTraceStore
+    memory_store: SqliteMemoryStore
     trace_bus: TraceBus
     trace_emitter: TraceEmitter
     provider: Any
@@ -67,6 +72,7 @@ class CoreApplication:
         self.sessions.clear()
         self.trace_bus.close()
         self.trace_store.close()
+        self.memory_store.close()
         close = getattr(self.provider, "aclose", None)
         # HttpChatModel clients are closed by the process shutdown boundary;
         # this synchronous method intentionally does not run an event loop.
@@ -159,15 +165,30 @@ def build_core(
     store = SqliteTraceStore.open(store_path, now)
     if isinstance(store, Err):
         return Err(store.error)
+    memory = SqliteMemoryStore.open(store_path, now)
+    if isinstance(memory, Err):
+        store.value.close()
+        return Err(memory.error)
+    memory_projection_store = SqliteProfileProjectionStore(memory.value)
+    profile_projector = ProfileProjector(memory.value, memory_projection_store, now)
+    retrieval = MemoryRetrievalService(memory.value)
     bus = TraceBus()
     redactor = Redactor(secret.reveal() for secret in (settings.groq_api_key, settings.openrouter_api_key, settings.nvidia_api_key) if secret is not None)
     emitter = TraceEmitter(store.value, bus, redactor, now)
-    assembler = ContextAssembler("Mellow is a local-first personal assistant.", 4096)
+    assembler = ContextAssembler("Mellow is a local-first personal assistant.", settings.retrieval_budget)
     time_context = TimeContextProvider(now, settings.owner_timezone)
     provider = ProviderLayer(
         {ModelTask.CHAT: chat_chain, ModelTask.EVALUATION: tuple()}, factory, now, ContextTraceRecorder()
     )
-    loop = ReasoningLoop(assembler, provider, registry, time_context, trace_emitter=emitter)
+    loop = ReasoningLoop(
+        assembler,
+        provider,
+        registry,
+        time_context,
+        trace_emitter=emitter,
+        retrieval_service=retrieval,
+        profile_provider=profile_projector.safe_summaries,
+    )
     sessions: dict[str, ConversationState] = {}
     query = QueryContext(registry, built_manifest.value, health)
     app = create_api_app(
@@ -179,7 +200,7 @@ def build_core(
         token,
         session_states=sessions,
     )
-    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, bus, emitter, provider, sessions))
+    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, memory.value, bus, emitter, provider, sessions))
 
 
 @dataclass(slots=True)

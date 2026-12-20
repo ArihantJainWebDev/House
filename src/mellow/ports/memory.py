@@ -26,6 +26,7 @@ from mellow.memory.types import (
     MemoryVersion,
     RecordId,
     SourceId,
+    TopicState,
 )
 from mellow.shared.types import Result
 
@@ -93,6 +94,12 @@ class MemoryStore(Protocol):
     ) -> Result[list[MemoryVersion], MemoryFailure]: ...
 
     def get_source(self, source_id: SourceId) -> Result[MemorySource, MemoryFailure]: ...
+
+    def get_topic_state(self, topic_key: str) -> Result[TopicState | None, MemoryFailure]: ...
+
+    def set_topic_state(
+        self, topic_state: TopicState, source: MemorySource
+    ) -> Result[TopicState, MemoryFailure]: ...
 
     def forget(self, selector: ForgetSelector) -> Result[None, MemoryFailure]: ...
 
