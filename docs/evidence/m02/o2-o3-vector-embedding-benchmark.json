@@ -1,0 +1,619 @@
+{
+  "decisions": {
+    "O2": {
+      "reason": "no requested VectorIndex candidate completed in this environment",
+      "selected": null,
+      "status": "blocked_unqualified"
+    },
+    "O3": {
+      "reason": "no requested Embedder candidate completed in this environment",
+      "selected": null,
+      "status": "blocked_unqualified"
+    }
+  },
+  "dotenv_read": false,
+  "embedder_candidates": [
+    {
+      "availability": "unavailable",
+      "availability_reason": "sentence_transformers_package_unavailable",
+      "dimensions": null,
+      "model_footprint_bytes": null,
+      "name": "nomic-embed-text",
+      "port": "Embedder",
+      "scales": [
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "sentence_transformers_package_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "sentence_transformers_package_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 100000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "sentence_transformers_package_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000000,
+          "status": "unavailable",
+          "update_time_ms": null
+        }
+      ]
+    },
+    {
+      "availability": "unavailable",
+      "availability_reason": "sentence_transformers_package_unavailable",
+      "dimensions": null,
+      "model_footprint_bytes": null,
+      "name": "bge-small",
+      "port": "Embedder",
+      "scales": [
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "sentence_transformers_package_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "sentence_transformers_package_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 100000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "sentence_transformers_package_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000000,
+          "status": "unavailable",
+          "update_time_ms": null
+        }
+      ]
+    },
+    {
+      "availability": "unavailable",
+      "availability_reason": "sentence_transformers_package_unavailable",
+      "dimensions": null,
+      "model_footprint_bytes": null,
+      "name": "MiniLM",
+      "port": "Embedder",
+      "scales": [
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "sentence_transformers_package_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "sentence_transformers_package_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 100000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "sentence_transformers_package_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000000,
+          "status": "unavailable",
+          "update_time_ms": null
+        }
+      ]
+    }
+  ],
+  "fictional_generated_data": true,
+  "index_candidates": [
+    {
+      "availability": "unavailable",
+      "availability_reason": "dependency_unavailable",
+      "dimensions": null,
+      "model_footprint_bytes": null,
+      "name": "sqlite-vec",
+      "port": "VectorIndex",
+      "scales": [
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "dependency_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "dependency_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 100000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "dependency_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000000,
+          "status": "unavailable",
+          "update_time_ms": null
+        }
+      ]
+    },
+    {
+      "availability": "unavailable",
+      "availability_reason": "dependency_unavailable",
+      "dimensions": null,
+      "model_footprint_bytes": null,
+      "name": "hnswlib",
+      "port": "VectorIndex",
+      "scales": [
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "dependency_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "dependency_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 100000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "dependency_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000000,
+          "status": "unavailable",
+          "update_time_ms": null
+        }
+      ]
+    },
+    {
+      "availability": "unavailable",
+      "availability_reason": "dependency_unavailable",
+      "dimensions": null,
+      "model_footprint_bytes": null,
+      "name": "LanceDB",
+      "port": "VectorIndex",
+      "scales": [
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "dependency_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "dependency_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 100000,
+          "status": "unavailable",
+          "update_time_ms": null
+        },
+        {
+          "build_time_ms": null,
+          "crash_recovery": {
+            "latency_ms": null,
+            "persistence_verified": false,
+            "status": "not_measured"
+          },
+          "failures": [
+            "dependency_unavailable"
+          ],
+          "latency_ms": {
+            "p50": null,
+            "p95": null,
+            "samples": 0
+          },
+          "limitations": [],
+          "measured_records": 0,
+          "persistence": {
+            "records_reopened": 0,
+            "status": "not_measured"
+          },
+          "ram_bytes": null,
+          "ram_delta_bytes": null,
+          "recall_at_k": null,
+          "sample_size": 1000000,
+          "status": "unavailable",
+          "update_time_ms": null
+        }
+      ]
+    }
+  ],
+  "kind": "m02-o2-o3-vector-embedding-benchmark",
+  "limitations": [
+    "Unavailable candidates have no performance measurements",
+    "Generated record content and model outputs are excluded from the report",
+    "100k and 1M runs are bounded by max_seconds_per_scale"
+  ],
+  "machine": {
+    "cpu_count": 8,
+    "machine": "AMD64",
+    "python": "3.14.7",
+    "python_implementation": "CPython",
+    "release": "11",
+    "system": "Windows"
+  },
+  "network_used": false,
+  "personal_data_used": false,
+  "repeatability": {
+    "config": {
+      "batch_size": 2000,
+      "dimensions": 32,
+      "max_seconds_per_scale": 30.0,
+      "probe_only": false,
+      "query_count": 3,
+      "samples": 3,
+      "seed": 20261202,
+      "sizes": [
+        1000,
+        100000,
+        1000000
+      ],
+      "warmups": 1
+    },
+    "seed": 20261202
+  },
+  "schema_version": 1
+}

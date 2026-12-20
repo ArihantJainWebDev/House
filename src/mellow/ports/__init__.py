@@ -19,11 +19,25 @@ from mellow.ports.privacy import SensitivityDecision, SensitivityGate
 from mellow.ports.profile import ProfileProjectionStore
 from mellow.ports.provider import Provider
 from mellow.ports.quota import QuotaLedgerStore
-from mellow.ports.retrieval import Embedder, Hit, IndexFilter, RetrievalQuery, RetrievalService, Vector, VectorIndex, VectorItem
+from mellow.ports.retrieval import (
+    CandidateMetadata,
+    Embedder,
+    FullTextHit,
+    FullTextIndex,
+    FullTextItem,
+    Hit,
+    IndexFilter,
+    RetrievalQuery,
+    RetrievalService,
+    Vector,
+    VectorIndex,
+    VectorItem,
+)
 from mellow.ports.trace import TraceEvent, TraceSink
 
 __all__ = [
     "BackupService",
+    "CandidateMetadata",
     "Clock",
     "ContextAssemblerPort",
     "ContextPort",
@@ -31,6 +45,9 @@ __all__ = [
     "EncryptedStore",
     "ExportManifest",
     "ForgetSelector",
+    "FullTextHit",
+    "FullTextIndex",
+    "FullTextItem",
     "Hit",
     "IndexFilter",
     "KeyProvider",

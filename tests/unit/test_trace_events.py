@@ -148,6 +148,8 @@ def test_valid_example_is_accepted(kind: EventKind) -> None:
 @pytest.mark.parametrize("kind", ALL_KINDS)
 def test_missing_required_field_is_rejected(kind: EventKind) -> None:
     for spec in EVENT_SCHEMAS[kind]:
+        if not spec.required:
+            continue
         data = {k: v for k, v in VALID[kind].items() if k != spec.name}
         assert isinstance(build(kind, data), Err), spec.name
 

@@ -392,6 +392,16 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709556824
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797751133779
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797751720741
       }
     ],
     "5.2 Implement `RetrievalService` ranking and filtering: combine full-text and vector candidates, remove forgotten records, filter paused topics for proactive requests, support direct-topic retrieval, rank by relevance/recency/source confidence/version state, and retain safe hit metadata.": [
@@ -399,6 +409,16 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709556901
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797751735265
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797751968984
       }
     ],
     "5.3 Implement deterministic token budgeting in the Context Assembler. Combine Profile, recent turns, retrieved memory, and request context within the configured model budget; keep higher-relevance and more-recent records when omission is required; include reduced-context diagnostics without content leakage.": [
@@ -406,6 +426,16 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709556984
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797751976638
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797752294992
       }
     ],
     "5.4 Implement the scale benchmark harness for 1,000, 100,000, and 1,000,000 fictional Memory Records. Generate repeatable stores, measure relevance-at-k, p50/p95 latency, RAM, index build/update time, crash recovery, persistence, and token-budget behavior without personal data or network calls.": [
@@ -413,6 +443,16 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709557066
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797752314628
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797752599880
       }
     ],
     "5.5 Benchmark sqlite-vec, hnswlib, and LanceDB through the `VectorIndex` port, and benchmark nomic-embed-text, bge-small, and MiniLM through the `Embedder` port at all required scales where technically supported. Record reproducible results, limitations, and decision records resolving O2 and O3 before production wiring.": [
@@ -420,6 +460,16 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709557138
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797752607580
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797753121328
       }
     ],
     "5.6 Write retrieval unit, integration, and benchmark-report tests: relevance/filter behavior, direct-topic override, forgotten exclusion, token-budget reference behavior, 1k/100k/1M dataset generation, result persistence, and explicit rejection of missing or incomparable benchmark evidence.": [
@@ -427,6 +477,26 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709557217
+      },
+      {
+        "executionId": "1d94dbc4-be98-436a-b661-01bd13bba06e",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797753128529
+      },
+      {
+        "executionId": "4e7c9a1c-9dc4-4e79-85bb-cd6f76331369",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797754776755
+      },
+      {
+        "executionId": "f23b59ec-a657-4ad1-826a-76c2f88a6225",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797754812938
+      },
+      {
+        "executionId": "f23b59ec-a657-4ad1-826a-76c2f88a6225",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797758133279
       }
     ],
     "5.7 **CP4 checkpoint.** Run retrieval tests and the recorded 1k/100k/1M benchmark suite, confirm O2 and O3 decision records name the selected index and embedder, write `docs/evidence/m02-cp4-retrieval-scale.md`, commit `checkpoint(m02): qualify retrieval at scale`, and push.": [
@@ -434,6 +504,11 @@
         "executionId": "3c4a3144-f17a-4e99-87c9-77d1858ebb33",
         "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
         "timestamp": 1797709557290
+      },
+      {
+        "executionId": "f23b59ec-a657-4ad1-826a-76c2f88a6225",
+        "chatSessionId": "sess_9dec23c8-714e-4834-b965-250d704b1bbc",
+        "timestamp": 1797758148101
       }
     ],
     "6.1 Implement the `SensitivityGate` with configured credential and private-identifier detectors, Owner-defined categories, typed redactions, local-route decisions, and uncertainty-safe behavior. Run it before Hosted Model calls and before memory persistence for requests, context, Tool results, and Screen Observations.": [

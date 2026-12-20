@@ -13,6 +13,8 @@ from mellow.application.context_assembler import (
 )
 from mellow.domain.self_model.manifest import CapabilityEntry, CapabilityManifest
 from mellow.domain.time_context import TimeContext
+from mellow.memory.types import LifecycleState, MemoryHit, MemoryVersionId, RecordId, SensitivityClass, SourceId
+from mellow.profile.projector import SafeProfileSummary
 from mellow.ports.chat_model import Message, ModelTask, ToolCall, ToolSpec
 from mellow.ports.health import HealthStatusKind
 from mellow.ports.tool import PermissionCategory
@@ -37,13 +39,37 @@ def time_context() -> TimeContext:
     return TimeContext(NOW, NOW, "UTC", timedelta(seconds=12.5), False, "2026-01-02", "14:03:04", "afternoon")
 
 
-def assemble(*, budget: int = 1000, turns: tuple[Message, ...] = (), current: Message | None = None, tools: tuple[ToolSpec, ...] = ()):
+def assemble(*, budget: int = 1000, turns: tuple[Message, ...] = (), current: Message | None = None, tools: tuple[ToolSpec, ...] = (), memories: tuple[MemoryHit, ...] = ()):
     return ContextAssembler("Mellow is a concise personal assistant.", budget).assemble(
         manifest=manifest(),
         time_context=time_context(),
         recent_turns=turns,
         current_message=current or Message("user", "current question"),
+        memories=memories,
         tools=tools,
+    )
+
+
+def memory_hit(
+    record_id: str,
+    *,
+    relevance: float = 1.0,
+    created_at: datetime = NOW,
+    summary: str = "safe memory",
+    lifecycle: LifecycleState = LifecycleState.ACTIVE,
+    sensitivity: SensitivityClass = SensitivityClass.NORMAL,
+) -> MemoryHit:
+    return MemoryHit(
+        RecordId(record_id),
+        MemoryVersionId(f"version-{record_id}"),
+        SourceId(f"source-{record_id}"),
+        relevance,
+        created_at,
+        sensitivity,
+        lifecycle,
+        safe_summary=summary,
+        subject_key="owner",
+        record_kind="preference",
     )
 
 
@@ -126,3 +152,90 @@ def test_no_durable_store_or_network_dependency_is_used() -> None:
     result = assemble(current=Message("user", "offline-only"))
     assert isinstance(result, Ok)
     assert all(message.role != "system" or "offline-only" not in message.content for message in result.value.request.messages)
+
+
+def test_budget_diagnostics_count_omitted_memory_and_turns_without_content() -> None:
+    high = memory_hit("high", relevance=10.0, summary="high-memory-secret " * 20)
+    low = memory_hit("low", relevance=1.0, summary="low-memory-secret " * 20)
+    baseline = assemble(budget=10_000, memories=(high,)).value
+    assert baseline is not None
+    turns = (Message("user", "old turn " * 30), Message("assistant", "new turn " * 30))
+    result = assemble(budget=baseline.estimated_tokens, turns=turns, memories=(high, low))
+
+    assert isinstance(result, Ok)
+    assert result.value.omitted_memories == 1
+    assert result.value.omitted_turns == 2
+    assert result.value.reduced_context is True
+    assert result.value.diagnostics is not None
+    assert result.value.diagnostics.as_dict() == {
+        "budget_tokens": baseline.estimated_tokens,
+        "estimated_tokens": result.value.estimated_tokens,
+        "retained_profile": 0,
+        "retained_turns": 0,
+        "retained_memories": 1,
+        "omitted_turns": 2,
+        "omitted_memories": 1,
+        "reduced_context": True,
+    }
+    diagnostics_text = repr(result.value.diagnostics)
+    assert "high-memory-secret" not in diagnostics_text
+    assert "low-memory-secret" not in diagnostics_text
+
+
+def test_memory_selection_prefers_relevance_then_newest_recency() -> None:
+    high = memory_hit("high", relevance=10.0, summary="high relevance")
+    low = memory_hit("low", relevance=1.0, summary="low relevance")
+    one = assemble(budget=10_000, memories=(high,)).value
+    assert one is not None
+    selected = assemble(budget=one.estimated_tokens, memories=(low, high))
+    assert isinstance(selected, Ok)
+    system = selected.value.request.messages[0].content
+    assert "high relevance" in system
+    assert "low relevance" not in system
+
+    older = memory_hit("older", relevance=5.0, created_at=NOW, summary="older record")
+    newer = memory_hit("newer", relevance=5.0, created_at=NOW + timedelta(days=1), summary="newer record")
+    newest_only = assemble(budget=10_000, memories=(newer,)).value
+    assert newest_only is not None
+    recency = assemble(budget=newest_only.estimated_tokens, memories=(older, newer))
+    assert isinstance(recency, Ok)
+    system = recency.value.request.messages[0].content
+    assert "newer record" in system
+    assert "older record" not in system
+
+
+def test_profile_is_retained_while_context_is_reduced() -> None:
+    profile = SafeProfileSummary("likes", (RecordId("profile-1"),), "likes: tea")
+    memory = memory_hit("memory", summary="large memory " * 40)
+    profile_only = ContextAssembler("Mellow is a concise personal assistant.", 10_000).assemble(
+        manifest=manifest(),
+        time_context=time_context(),
+        recent_turns=(),
+        current_message=Message("user", "question"),
+        profile=(profile,),
+    )
+    assert isinstance(profile_only, Ok)
+    with_profile = ContextAssembler("Mellow is a concise personal assistant.", profile_only.value.estimated_tokens).assemble(
+        manifest=manifest(),
+        time_context=time_context(),
+        recent_turns=(),
+        current_message=Message("user", "question"),
+        profile=(profile,),
+        memories=(memory,),
+    )
+    assert isinstance(with_profile, Ok)
+    system = with_profile.value.request.messages[0].content
+    assert "likes: tea" in system
+    assert "large memory" not in system
+    assert with_profile.value.diagnostics is not None
+    assert with_profile.value.diagnostics.retained_profile == 1
+
+
+def test_ineligible_memory_is_omitted_and_diagnostics_remain_content_free() -> None:
+    secret = memory_hit("secret", sensitivity=SensitivityClass.SENSITIVE, summary="fictional-secret-value")
+    result = assemble(memories=(secret,))
+    assert isinstance(result, Ok)
+    system = result.value.request.messages[0].content
+    assert "fictional-secret-value" not in system
+    assert result.value.omitted_memories == 1
+    assert "fictional-secret-value" not in repr(result.value.diagnostics)

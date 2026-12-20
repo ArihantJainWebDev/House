@@ -143,189 +143,189 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
 
 ### 5. Retrieval, full-text/vector ports, token budgeting, and scale benchmarks (CP4)
 
-- [~] 5.1 Implement retrieval ports and adapters for normalized full-text and vector candidates. Add local embedding calls through `Embedder`, vector persistence through `VectorIndex`, delete/update hooks for forgotten and superseded records, and deterministic candidate metadata without Hosted Model embeddings.
+- [x] 5.1 Implement retrieval ports and adapters for normalized full-text and vector candidates. Add local embedding calls through `Embedder`, vector persistence through `VectorIndex`, delete/update hooks for forgotten and superseded records, and deterministic candidate metadata without Hosted Model embeddings.
   - _Depends on:_ 2.2, 1.3, 4.2
   - _Requirements:_ 4.1, 4.2, 4.3, 4.5, 5.1
 
-- [~] 5.2 Implement `RetrievalService` ranking and filtering: combine full-text and vector candidates, remove forgotten records, filter paused topics for proactive requests, support direct-topic retrieval, rank by relevance/recency/source confidence/version state, and retain safe hit metadata.
+- [x] 5.2 Implement `RetrievalService` ranking and filtering: combine full-text and vector candidates, remove forgotten records, filter paused topics for proactive requests, support direct-topic retrieval, rank by relevance/recency/source confidence/version state, and retain safe hit metadata.
   - _Depends on:_ 5.1, 4.3, 2.2
   - _Requirements:_ 4.1, 4.5, 7.1, 7.2
 
-- [~] 5.3 Implement deterministic token budgeting in the Context Assembler. Combine Profile, recent turns, retrieved memory, and request context within the configured model budget; keep higher-relevance and more-recent records when omission is required; include reduced-context diagnostics without content leakage.
+- [x] 5.3 Implement deterministic token budgeting in the Context Assembler. Combine Profile, recent turns, retrieved memory, and request context within the configured model budget; keep higher-relevance and more-recent records when omission is required; include reduced-context diagnostics without content leakage.
   - _Depends on:_ 5.2, 4.1, 1.3
   - _Requirements:_ 4.1, 4.4, 4.5, 6.2
 
-- [~] 5.4 Implement the scale benchmark harness for 1,000, 100,000, and 1,000,000 fictional Memory Records. Generate repeatable stores, measure relevance-at-k, p50/p95 latency, RAM, index build/update time, crash recovery, persistence, and token-budget behavior without personal data or network calls.
+- [x] 5.4 Implement the scale benchmark harness for 1,000, 100,000, and 1,000,000 fictional Memory Records. Generate repeatable stores, measure relevance-at-k, p50/p95 latency, RAM, index build/update time, crash recovery, persistence, and token-budget behavior without personal data or network calls.
   - _Depends on:_ 5.2, 5.3, 1.5
   - _Requirements:_ 4.2, 4.3, 4.4, 4.5
 
-- [~] 5.5 Benchmark sqlite-vec, hnswlib, and LanceDB through the `VectorIndex` port, and benchmark nomic-embed-text, bge-small, and MiniLM through the `Embedder` port at all required scales where technically supported. Record reproducible results, limitations, and decision records resolving O2 and O3 before production wiring.
+- [x] 5.5 Benchmark sqlite-vec, hnswlib, and LanceDB through the `VectorIndex` port, and benchmark nomic-embed-text, bge-small, and MiniLM through the `Embedder` port at all required scales where technically supported. Record reproducible results, limitations, and decision records resolving O2 and O3 before production wiring.
   - _Depends on:_ 5.4
   - _Requirements:_ 4.2, 4.3
 
-- [~] 5.6 Write retrieval unit, integration, and benchmark-report tests: relevance/filter behavior, direct-topic override, forgotten exclusion, token-budget reference behavior, 1k/100k/1M dataset generation, result persistence, and explicit rejection of missing or incomparable benchmark evidence.
+- [x] 5.6 Write retrieval unit, integration, and benchmark-report tests: relevance/filter behavior, direct-topic override, forgotten exclusion, token-budget reference behavior, 1k/100k/1M dataset generation, result persistence, and explicit rejection of missing or incomparable benchmark evidence.
   - _Depends on:_ 5.5
   - _Requirements:_ 4.1, 4.2, 4.3, 4.4, 4.5, 7.1, 7.2
 
-- [~] 5.7 **CP4 checkpoint.** Run retrieval tests and the recorded 1k/100k/1M benchmark suite, confirm O2 and O3 decision records name the selected index and embedder, write `docs/evidence/m02-cp4-retrieval-scale.md`, commit `checkpoint(m02): qualify retrieval at scale`, and push.
+- [-] 5.7 **CP4 checkpoint.** Run retrieval tests and the recorded 1k/100k/1M benchmark suite, confirm O2 and O3 decision records name the selected index and embedder, write `docs/evidence/m02-cp4-retrieval-scale.md`, commit `checkpoint(m02): qualify retrieval at scale`, and push.
   - _Depends on:_ 5.6
   - _Requirements:_ 4.1, 4.2, 4.3, 4.4, 4.5
 
 ### 6. Sensitivity Gate and secret locality (CP5)
 
-- [~] 6.1 Implement the `SensitivityGate` with configured credential and private-identifier detectors, Owner-defined categories, typed redactions, local-route decisions, and uncertainty-safe behavior. Run it before Hosted Model calls and before memory persistence for requests, context, Tool results, and Screen Observations.
+- [ ] 6.1 Implement the `SensitivityGate` with configured credential and private-identifier detectors, Owner-defined categories, typed redactions, local-route decisions, and uncertainty-safe behavior. Run it before Hosted Model calls and before memory persistence for requests, context, Tool results, and Screen Observations.
   - _Depends on:_ 1.3, 1.4, 2.3, 5.1
   - _Requirements:_ 5.1, 5.2, 5.5
 
-- [~] 6.2 Integrate sensitivity decisions with the Provider Layer, Memory Store, Trace Stream, exports, backups, and logs. Ensure traces contain category, route, and redaction state only; ensure local processing or redaction is selected instead of optimistic Hosted Model delivery.
+- [ ] 6.2 Integrate sensitivity decisions with the Provider Layer, Memory Store, Trace Stream, exports, backups, and logs. Ensure traces contain category, route, and redaction state only; ensure local processing or redaction is selected instead of optimistic Hosted Model delivery.
   - _Depends on:_ 6.1, 3.3, 2.2
   - _Requirements:_ 5.1, 5.2, 5.3, 5.4, 5.5
 
-- [~] 6.3 Write secret-locality unit, integration, and security tests using planted fictional secrets across hosted requests, local routes, persistence, traces, exports, backups, logs, Tool results, and Screen Observations. Confirm owner-added categories receive the same protection and that uncertainty fails closed.
+- [ ] 6.3 Write secret-locality unit, integration, and security tests using planted fictional secrets across hosted requests, local routes, persistence, traces, exports, backups, logs, Tool results, and Screen Observations. Confirm owner-added categories receive the same protection and that uncertainty fails closed.
   - _Depends on:_ 6.2
   - _Requirements:_ 5.1, 5.2, 5.3, 5.4, 5.5
 
-- [~] 6.4 **CP5 checkpoint.** Run the secret-locality suite and inspect safe trace events and typed errors, write `docs/evidence/m02-cp5-sensitivity.md`, commit `checkpoint(m02): enforce secret locality`, and push.
+- [ ] 6.4 **CP5 checkpoint.** Run the secret-locality suite and inspect safe trace events and typed errors, write `docs/evidence/m02-cp5-sensitivity.md`, commit `checkpoint(m02): enforce secret locality`, and push.
   - _Depends on:_ 6.3
   - _Requirements:_ 5.1, 5.2, 5.3, 5.4, 5.5
 
 ### 7. Provider quota tracking and local/offline routing (CP6)
 
-- [~] 7.1 Implement `QuotaLedger` persistence and accounting for provider, period, request count, input tokens, output tokens, known limits, and update time. Record accepted requests and reported usage only; never store request content or Sensitive Data.
+- [ ] 7.1 Implement `QuotaLedger` persistence and accounting for provider, period, request count, input tokens, output tokens, known limits, and update time. Record accepted requests and reported usage only; never store request content or Sensitive Data.
   - _Depends on:_ 1.3, 2.1, 6.2
   - _Requirements:_ 8.1
 
-- [~] 7.2 Extend Provider Layer selection with quota thresholds, next-provider routing, Hosted Model availability checks, Local Model fallback, and reduced-capability status. Preserve Sensitivity Gate decisions so Sensitive Data remains local even when Hosted Models are under quota.
+- [ ] 7.2 Extend Provider Layer selection with quota thresholds, next-provider routing, Hosted Model availability checks, Local Model fallback, and reduced-capability status. Preserve Sensitivity Gate decisions so Sensitive Data remains local even when Hosted Models are under quota.
   - _Depends on:_ 7.1, 6.1, 1.4
   - _Requirements:_ 5.2, 8.1, 8.2, 8.3, 8.4
 
-- [~] 7.3 Write quota and offline-routing tests for cumulative requests/tokens, near-limit fallback, unreachable Hosted Models, Local Model selection, reduced-capability messaging, no-provider typed failure, and content-free quota records.
+- [ ] 7.3 Write quota and offline-routing tests for cumulative requests/tokens, near-limit fallback, unreachable Hosted Models, Local Model selection, reduced-capability messaging, no-provider typed failure, and content-free quota records.
   - _Depends on:_ 7.2
   - _Requirements:_ 8.1, 8.2, 8.3, 8.4
 
-- [~] 7.4 **CP6 checkpoint.** Run quota, provider, and offline tests with Hosted Models disabled, verify Local Model routing and reduced-capability status, write `docs/evidence/m02-cp6-offline-routing.md`, commit `checkpoint(m02): add quota and offline routing`, and push.
+- [ ] 7.4 **CP6 checkpoint.** Run quota, provider, and offline tests with Hosted Models disabled, verify Local Model routing and reduced-capability status, write `docs/evidence/m02-cp6-offline-routing.md`, commit `checkpoint(m02): add quota and offline routing`, and push.
   - _Depends on:_ 7.3
   - _Requirements:_ 8.1, 8.2, 8.3, 8.4
 
 ### 8. Backup creation, verification, restore, and extra destination (CP7)
 
-- [~] 8.1 Implement `BackupService.create_verified_backup`: create encrypted snapshots using the selected O1 storage mechanism, record schema/key/digest/record-count metadata, restore into an isolated temporary location, compare canonical contents, and report success only after verification passes.
+- [ ] 8.1 Implement `BackupService.create_verified_backup`: create encrypted snapshots using the selected O1 storage mechanism, record schema/key/digest/record-count metadata, restore into an isolated temporary location, compare canonical contents, and report success only after verification passes.
   - _Depends on:_ 2.6, 2.3
   - _Requirements:_ 3.2, 3.3
 
-- [~] 8.2 Implement `BackupService.restore` with correct-key validation, schema migration into a fresh destination, integrity comparison, safe failure on wrong keys or corruption, and no mutation of the active store before validation completes.
+- [ ] 8.2 Implement `BackupService.restore` with correct-key validation, schema migration into a fresh destination, integrity comparison, safe failure on wrong keys or corruption, and no mutation of the active store before validation completes.
   - _Depends on:_ 8.1, 2.1
   - _Requirements:_ 3.3, 3.4
 
-- [~] 8.3 Implement configured backup scheduling and an additional destination adapter. Write encrypted backups to the extra destination without exposing plaintext, overwriting existing files, or bypassing verification.
+- [ ] 8.3 Implement configured backup scheduling and an additional destination adapter. Write encrypted backups to the extra destination without exposing plaintext, overwriting existing files, or bypassing verification.
   - _Depends on:_ 8.1, 1.4
   - _Requirements:_ 3.2, 3.5
 
-- [~] 8.4 Write backup tests for creation, temporary verification, restore equivalence, wrong-key failure, corrupted-backup failure, extra destination, collision refusal, schedule configuration, and no plaintext in backup manifests or logs.
+- [ ] 8.4 Write backup tests for creation, temporary verification, restore equivalence, wrong-key failure, corrupted-backup failure, extra destination, collision refusal, schedule configuration, and no plaintext in backup manifests or logs.
   - _Depends on:_ 8.2, 8.3
   - _Requirements:_ 3.2, 3.3, 3.4, 3.5, 5.3
 
-- [~] 8.5 **CP7 checkpoint.** Create and verify an encrypted backup, restore it to a temporary store, compare records/versions/sources/profile/topic state, verify the extra destination, write `docs/evidence/m02-cp7-backup.md`, commit `checkpoint(m02): add verified backup and restore`, and push.
+- [ ] 8.5 **CP7 checkpoint.** Create and verify an encrypted backup, restore it to a temporary store, compare records/versions/sources/profile/topic state, verify the extra destination, write `docs/evidence/m02-cp7-backup.md`, commit `checkpoint(m02): add verified backup and restore`, and push.
   - _Depends on:_ 8.4
   - _Requirements:_ 3.2, 3.3, 3.4, 3.5
 
 ### 9. Memory API and CLI controls (CP8)
 
-- [~] 9.1 Add Core Service application commands and registered tools for memory inspection, correction/supersession, forget, export, reset confirmation, Private Mode, profile inspection, topic pause/resume, backup status, provider quota, and reduced-capability status. Validate Owner controls at the application boundary and return safe structured results.
+- [ ] 9.1 Add Core Service application commands and registered tools for memory inspection, correction/supersession, forget, export, reset confirmation, Private Mode, profile inspection, topic pause/resume, backup status, provider quota, and reduced-capability status. Validate Owner controls at the application boundary and return safe structured results.
   - _Depends on:_ 3.5, 4.4, 7.3, 8.4
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 3.2, 6.3, 7.1, 7.3, 8.1, 8.4
 
-- [~] 9.2 Extend the loopback Core API with authenticated memory-control endpoints and status endpoints for records, sources, versions, profile, topic state, privacy, backup, quota, and provider routing. Preserve the single Reasoning Loop for conversational requests and redact response payloads according to sensitivity rules.
+- [ ] 9.2 Extend the loopback Core API with authenticated memory-control endpoints and status endpoints for records, sources, versions, profile, topic state, privacy, backup, quota, and provider routing. Preserve the single Reasoning Loop for conversational requests and redact response payloads according to sensitivity rules.
   - _Depends on:_ 9.1, 6.2, 8.1
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 5.3, 6.3, 7.1, 7.3, 8.1, 8.4
 
-- [~] 9.3 Extend the Chat CLI and add a memory-control CLI rendering commands for inspect, forget, export, reset, private mode, profile, pause/resume, backup, quota, and offline status. Keep rendering and confirmation prompts in the interface layer; do not duplicate business logic.
+- [ ] 9.3 Extend the Chat CLI and add a memory-control CLI rendering commands for inspect, forget, export, reset, private mode, profile, pause/resume, backup, quota, and offline status. Keep rendering and confirmation prompts in the interface layer; do not duplicate business logic.
   - _Depends on:_ 9.2
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 3.2, 6.3, 7.1, 7.3, 8.4
 
-- [~] 9.4 Write API, tool, and CLI integration tests for authentication, confirmation-required reset, export collision, safe inspection, forget behavior, private-mode transitions, topic controls, profile citations, backup status, quota status, and reduced-capability output.
+- [ ] 9.4 Write API, tool, and CLI integration tests for authentication, confirmation-required reset, export collision, safe inspection, forget behavior, private-mode transitions, topic controls, profile citations, backup status, quota status, and reduced-capability output.
   - _Depends on:_ 9.3
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 3.2, 6.3, 7.1, 7.3, 8.1, 8.4
 
-- [~] 9.5 **CP8 checkpoint.** Run the API and CLI integration suite against a fresh local store, verify every memory control has a state-backed result, write `docs/evidence/m02-cp8-controls-api.md`, commit `checkpoint(m02): expose memory controls and status`, and push.
+- [ ] 9.5 **CP8 checkpoint.** Run the API and CLI integration suite against a fresh local store, verify every memory control has a state-backed result, write `docs/evidence/m02-cp8-controls-api.md`, commit `checkpoint(m02): expose memory controls and status`, and push.
   - _Depends on:_ 9.4
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 6.3, 7.1, 7.3, 8.4
 
 ### 10. Evaluation scenarios and report card integration (CP9)
 
-- [~] 10.1 Add fictional M02 evaluation scenarios for restart recall, correction/version history, inspection, forgetting, Private Mode, profile citations, pause/resume, retrieval filtering, token budgeting, secret locality, quota fallback, offline Local Model routing, backup/restore, and extra-destination verification. Keep the harness unable to access Owner data.
+- [ ] 10.1 Add fictional M02 evaluation scenarios for restart recall, correction/version history, inspection, forgetting, Private Mode, profile citations, pause/resume, retrieval filtering, token budgeting, secret locality, quota fallback, offline Local Model routing, backup/restore, and extra-destination verification. Keep the harness unable to access Owner data.
   - _Depends on:_ 3.6, 4.5, 5.7, 6.4, 7.4, 8.5, 9.5
   - _Requirements:_ 1.1, 1.4, 2.1, 2.2, 2.6, 3.3, 3.4, 4.1, 4.3, 4.4, 4.5, 5.1, 5.3, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3, 8.1, 8.3, 8.4
 
-- [~] 10.2 Extend the existing Evaluation Harness report card with M02 groups, relevance-at-k, latency at 1k/100k/1M, privacy verdicts, migration/backup verdicts, provider/offline verdicts, benchmark decision references, and baseline regression gating. Persist reports without plaintext memory content.
+- [ ] 10.2 Extend the existing Evaluation Harness report card with M02 groups, relevance-at-k, latency at 1k/100k/1M, privacy verdicts, migration/backup verdicts, provider/offline verdicts, benchmark decision references, and baseline regression gating. Persist reports without plaintext memory content.
   - _Depends on:_ 10.1, 5.5, 8.4
   - _Requirements:_ 1.6, 3.3, 3.4, 4.2, 4.3, 4.4, 5.3, 8.1, 8.3
 
-- [~] 10.3 Write evaluation integration tests and acceptance evidence generation for the M02 scenarios, including report-card persistence, baseline failures, no-secret assertions, benchmark artifacts, and safe diagnostics.
+- [ ] 10.3 Write evaluation integration tests and acceptance evidence generation for the M02 scenarios, including report-card persistence, baseline failures, no-secret assertions, benchmark artifacts, and safe diagnostics.
   - _Depends on:_ 10.2
   - _Requirements:_ 1.6, 3.3, 3.4, 4.2, 4.3, 4.4, 5.3, 8.1, 8.3
 
-- [~] 10.4 **CP9 checkpoint.** Run the full M02 evaluation harness and forced-regression checks, write `docs/evidence/m02-cp9-evaluation.md` with the report card and benchmark references, commit `checkpoint(m02): integrate memory evaluation scenarios`, and push.
+- [ ] 10.4 **CP9 checkpoint.** Run the full M02 evaluation harness and forced-regression checks, write `docs/evidence/m02-cp9-evaluation.md` with the report card and benchmark references, commit `checkpoint(m02): integrate memory evaluation scenarios`, and push.
   - _Depends on:_ 10.3
   - _Requirements:_ 1.6, 3.3, 3.4, 4.2, 4.3, 4.4, 5.3, 8.1, 8.3
 
 ### 11. Property-based correctness verification (CP10)
 
-- [~] 11.1 Write the Hypothesis test for **Design Property 1: Append-only preservation**. Generate valid append sequences and assert every earlier record/version remains addressable with its original source and content digest.
+- [ ] 11.1 Write the Hypothesis test for **Design Property 1: Append-only preservation**. Generate valid append sequences and assert every earlier record/version remains addressable with its original source and content digest.
   - _Depends on:_ 2.5, 3.5
   - _Requirements:_ 1.1, 1.2, 1.5
 
-- [~] 11.2 Write the Hypothesis test for **Design Property 2: Version-chain preservation**. Generate valid supersession sequences and assert the current version is last while all superseded versions remain immutable history.
+- [ ] 11.2 Write the Hypothesis test for **Design Property 2: Version-chain preservation**. Generate valid supersession sequences and assert the current version is last while all superseded versions remain immutable history.
   - _Depends on:_ 3.5
   - _Requirements:_ 1.4
 
-- [~] 11.3 Write the Hypothesis test for **Design Property 3: Private-mode non-persistence**. Generate exchanges handled in Private Mode and assert no exchange, derived record, or extraction job exists for the exchange.
+- [ ] 11.3 Write the Hypothesis test for **Design Property 3: Private-mode non-persistence**. Generate exchanges handled in Private Mode and assert no exchange, derived record, or extraction job exists for the exchange.
   - _Depends on:_ 3.5
   - _Requirements:_ 1.7, 2.6
 
-- [~] 11.4 Write the Hypothesis test for **Design Property 4: Forgetting removes retrieval eligibility**. Generate stores and selectors, forget matching records, and assert no future proactive result contains a match while unrelated canonical state remains unchanged.
+- [ ] 11.4 Write the Hypothesis test for **Design Property 4: Forgetting removes retrieval eligibility**. Generate stores and selectors, forget matching records, and assert no future proactive result contains a match while unrelated canonical state remains unchanged.
   - _Depends on:_ 5.6, 3.5
   - _Requirements:_ 2.2, 2.3
 
-- [~] 11.5 Write the Hypothesis test for **Design Property 5: Backup round trip**. Generate valid encrypted stores, create verified backups, restore with the correct key, and compare exchanges, records, versions, sources, profile inputs, and topic states.
+- [ ] 11.5 Write the Hypothesis test for **Design Property 5: Backup round trip**. Generate valid encrypted stores, create verified backups, restore with the correct key, and compare exchanges, records, versions, sources, profile inputs, and topic states.
   - _Depends on:_ 8.4
   - _Requirements:_ 3.3, 3.4
 
-- [~] 11.6 Write the Hypothesis test for **Design Property 6: Retrieval reference-model equivalence**. Generate queries, records, relevance/recency values, pause states, and budgets, then compare service ordering and omission decisions with the deterministic selector.
+- [ ] 11.6 Write the Hypothesis test for **Design Property 6: Retrieval reference-model equivalence**. Generate queries, records, relevance/recency values, pause states, and budgets, then compare service ordering and omission decisions with the deterministic selector.
   - _Depends on:_ 5.6
   - _Requirements:_ 4.1, 4.4, 4.5, 7.1
 
-- [~] 11.7 Write the Hypothesis test for **Design Property 7: Sensitive-data non-leakage**. Generate requests containing configured Sensitive Data and assert the value never appears in Hosted Model requests, store content, traces, exports, or logs.
+- [ ] 11.7 Write the Hypothesis test for **Design Property 7: Sensitive-data non-leakage**. Generate requests containing configured Sensitive Data and assert the value never appears in Hosted Model requests, store content, traces, exports, or logs.
   - _Depends on:_ 6.3
   - _Requirements:_ 5.1, 5.3, 5.5
 
-- [~] 11.8 Write the Hypothesis test for **Design Property 8: Profile projection equivalence**. Generate current non-forgotten Owner records and assert the projection equals the reference projection, including correction and forgetting changes.
+- [ ] 11.8 Write the Hypothesis test for **Design Property 8: Profile projection equivalence**. Generate current non-forgotten Owner records and assert the projection equals the reference projection, including correction and forgetting changes.
   - _Depends on:_ 4.4
   - _Requirements:_ 6.1, 6.4
 
-- [~] 11.9 Write the Hypothesis test for **Design Property 9: Topic pause/resume round trip**. Generate topic/store states and assert pausing removes proactive eligibility without deletion and resuming restores the prior eligibility set.
+- [ ] 11.9 Write the Hypothesis test for **Design Property 9: Topic pause/resume round trip**. Generate topic/store states and assert pausing removes proactive eligibility without deletion and resuming restores the prior eligibility set.
   - _Depends on:_ 4.4
   - _Requirements:_ 7.1, 7.3
 
-- [~] 11.10 Write the Hypothesis test for **Design Property 10: Quota accounting**. Generate provider outcomes and token usage, then assert ledger totals equal accepted requests and reported tokens without request content.
+- [ ] 11.10 Write the Hypothesis test for **Design Property 10: Quota accounting**. Generate provider outcomes and token usage, then assert ledger totals equal accepted requests and reported tokens without request content.
   - _Depends on:_ 7.3
   - _Requirements:_ 8.1
 
-- [~] 11.11 Write the Hypothesis test for **Design Property 11: Schema migration preservation**. Generate supported schema-version states and assert migration preserves non-corrupt exchanges, records, versions, sources, and lifecycle states.
+- [ ] 11.11 Write the Hypothesis test for **Design Property 11: Schema migration preservation**. Generate supported schema-version states and assert migration preserves non-corrupt exchanges, records, versions, sources, and lifecycle states.
   - _Depends on:_ 2.5
   - _Requirements:_ 1.6
 
-- [~] 11.12 Write the Hypothesis test for **Design Property 12: Context budget enforcement**. Generate Profile, retrieved-memory, recent-turn, and budget inputs and assert the assembled context never exceeds budget and retains the reference selector’s higher-priority content.
+- [ ] 11.12 Write the Hypothesis test for **Design Property 12: Context budget enforcement**. Generate Profile, retrieved-memory, recent-turn, and budget inputs and assert the assembled context never exceeds budget and retains the reference selector’s higher-priority content.
   - _Depends on:_ 5.6, 4.4
   - _Requirements:_ 4.4, 4.5, 6.2
 
-- [~] 11.13 **CP10 checkpoint.** Run all 12 M02 correctness properties with at least 100 examples each, record any discovered seed and repair evidence, write `docs/evidence/m02-cp10-properties.md`, commit `checkpoint(m02): verify memory correctness properties`, and push.
+- [ ] 11.13 **CP10 checkpoint.** Run all 12 M02 correctness properties with at least 100 examples each, record any discovered seed and repair evidence, write `docs/evidence/m02-cp10-properties.md`, commit `checkpoint(m02): verify memory correctness properties`, and push.
   - _Depends on:_ 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.11, 11.12
   - _Requirements:_ 1.1, 1.2, 1.4, 1.6, 1.7, 2.2, 2.3, 2.6, 3.3, 3.4, 4.1, 4.4, 4.5, 5.1, 5.3, 5.5, 6.1, 6.2, 6.4, 7.1, 7.3, 8.1
 
 ### 12. Final M02 verification and Owner review gate (CP11)
 
-- [~] 12.1 **CP11 final M02 checkpoint.** Run a clean non-editable install from a clean checkout with no credentials or network dependency; run architecture checks, the full offline suite, all 12 properties, the Evaluation Harness, the O1 encryption benchmark evidence, and the O2/O3 1k/100k/1M benchmark evidence. Execute the acceptance demonstrations for restart recall, correction/version inspection, forgetting, Private Mode secret locality, encrypted backup/restore, scale measurements, and Hosted-to-Local offline routing. Write `docs/evidence/m02-acceptance.md` with commands, outputs, benchmark decision references, skipped checks, and known limitations; confirm no import-from-earlier-Mellow behavior exists; update verified capability documentation; commit `checkpoint(m02): verify memory milestone`; push; and report **Owner review pending** without marking M02 accepted.
+- [ ] 12.1 **CP11 final M02 checkpoint.** Run a clean non-editable install from a clean checkout with no credentials or network dependency; run architecture checks, the full offline suite, all 12 properties, the Evaluation Harness, the O1 encryption benchmark evidence, and the O2/O3 1k/100k/1M benchmark evidence. Execute the acceptance demonstrations for restart recall, correction/version inspection, forgetting, Private Mode secret locality, encrypted backup/restore, scale measurements, and Hosted-to-Local offline routing. Write `docs/evidence/m02-acceptance.md` with commands, outputs, benchmark decision references, skipped checks, and known limitations; confirm no import-from-earlier-Mellow behavior exists; update verified capability documentation; commit `checkpoint(m02): verify memory milestone`; push; and report **Owner review pending** without marking M02 accepted.
   - _Depends on:_ 10.4, 11.13, 9.5, 8.5
   - _Requirements:_ 1.1, 1.2, 1.4, 1.6, 1.7, 2.1, 2.2, 2.3, 2.5, 2.6, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 5.2, 5.3, 5.4, 5.5, 6.1, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3, 8.1, 8.2, 8.3, 8.4
 

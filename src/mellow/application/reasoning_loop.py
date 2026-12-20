@@ -248,6 +248,9 @@ class ReasoningLoop:
                 "messages": len(request.messages), "tools_offered": [tool.name for tool in request.tools],
                 "approx_tokens": context.value.estimated_tokens, "budget_tokens": self._assembler.token_budget,
                 "manifest_included": context.value.manifest_included,
+                "omitted_turns": context.value.omitted_turns,
+                "omitted_memories": context.value.omitted_memories,
+                "reduced_context": context.value.reduced_context,
             })
         except (TypeError, ValueError):
             self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": "context_invalid"})
@@ -349,6 +352,9 @@ class ReasoningLoop:
                 "messages": len(request.messages), "tools_offered": [tool.name for tool in request.tools],
                 "approx_tokens": assembled.value.estimated_tokens, "budget_tokens": self._assembler.token_budget,
                 "manifest_included": assembled.value.manifest_included,
+                "omitted_turns": assembled.value.omitted_turns,
+                "omitted_memories": assembled.value.omitted_memories,
+                "reduced_context": assembled.value.reduced_context,
             })
 
     @staticmethod

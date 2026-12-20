@@ -162,12 +162,47 @@ def _estimate_tools(tools: Sequence[ToolSpec]) -> int:
 
 
 @dataclass(frozen=True, slots=True)
+class ContextDiagnostics:
+    """Content-free accounting for one bounded context assembly.
+
+    Diagnostics intentionally contain only counts and token totals.  They can
+    be copied into a trace event without exposing profile values, turn text,
+    memory summaries, or identifiers.
+    """
+
+    budget_tokens: int
+    estimated_tokens: int
+    retained_profile: int
+    retained_turns: int
+    retained_memories: int
+    omitted_turns: int
+    omitted_memories: int
+    reduced_context: bool
+
+    def as_dict(self) -> dict[str, int | bool]:
+        """Return a safe, content-free representation for observability."""
+        return {
+            "budget_tokens": self.budget_tokens,
+            "estimated_tokens": self.estimated_tokens,
+            "retained_profile": self.retained_profile,
+            "retained_turns": self.retained_turns,
+            "retained_memories": self.retained_memories,
+            "omitted_turns": self.omitted_turns,
+            "omitted_memories": self.omitted_memories,
+            "reduced_context": self.reduced_context,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class AssembledContext:
-    """A request plus the accounting needed by the later trace stage."""
+    """A request plus safe accounting needed by the later trace stage."""
 
     request: ModelRequest
     estimated_tokens: int
     omitted_turns: int
+    omitted_memories: int = 0
+    reduced_context: bool = False
+    diagnostics: ContextDiagnostics | None = None
     manifest_included: bool = True
 
 
@@ -217,45 +252,49 @@ class ContextAssembler:
             memory_items = tuple(memories)
             if any(not isinstance(item, MemoryHit) for item in memory_items):
                 raise ValidationError("memories must contain MemoryHit values", code="context_invalid_memory")
-            if any(item.lifecycle is LifecycleState.FORGOTTEN for item in memory_items):
-                memory_items = tuple(item for item in memory_items if item.lifecycle is not LifecycleState.FORGOTTEN)
-            if any(item.sensitivity is not SensitivityClass.NORMAL for item in memory_items):
-                memory_items = tuple(item for item in memory_items if item.sensitivity is SensitivityClass.NORMAL)
+            eligible_memories = tuple(
+                item
+                for item in memory_items
+                if item.lifecycle is not LifecycleState.FORGOTTEN
+                and item.sensitivity is SensitivityClass.NORMAL
+            )
             available_tools = tuple(tools)
             if any(not isinstance(tool, ToolSpec) for tool in available_tools):
                 raise ValidationError("tools must contain ToolSpec values", code="context_invalid_tools")
             ordered_tools = tuple(sorted(available_tools, key=lambda tool: tool.name))
             ordered_memories = tuple(
-                sorted(memory_items, key=lambda item: (-item.relevance_score, -item.created_at.timestamp(), str(item.record_id)))
+                sorted(
+                    eligible_memories,
+                    # Relevance is the primary selector priority.  Recency is
+                    # the deterministic tie-breaker before opaque IDs.
+                    key=lambda item: (
+                        -item.relevance_score,
+                        -item.created_at.timestamp(),
+                        str(item.record_id),
+                        str(item.version_id),
+                    ),
+                )
             )
             base_system = Message("system", _serialize_system(self._persona, manifest, time_context, profile_items, ()))
             current_cost = estimate_message_tokens(current_message)
-            fixed_cost = estimate_message_tokens(base_system) + current_cost + _estimate_tools(ordered_tools)
+            tools_cost = _estimate_tools(ordered_tools)
+            fixed_cost = estimate_message_tokens(base_system) + current_cost + tools_cost
             if fixed_cost > self._token_budget:
                 raise ValidationError(
                     "system and current message exceed token budget", code="context_budget_exceeded"
                 )
 
-            remaining = self._token_budget - fixed_cost
-            kept_reversed: list[Message] = []
-            for message in reversed(prior):
-                cost = estimate_message_tokens(message)
-                if cost <= remaining:
-                    kept_reversed.append(message)
-                    remaining -= cost
-            kept = tuple(reversed(kept_reversed))
+            # Memory is selected before historical turns so a long session
+            # cannot evict the highest-value retrieved records.  Each proposed
+            # system prompt is re-estimated because memory summaries contribute
+            # to the serialized system message size.
             selected_memories: list[MemoryHit] = []
             for candidate in ordered_memories:
                 proposed = tuple((*selected_memories, candidate))
                 proposed_system = Message(
                     "system", _serialize_system(self._persona, manifest, time_context, profile_items, proposed)
                 )
-                proposed_cost = (
-                    estimate_message_tokens(proposed_system)
-                    + sum(estimate_message_tokens(message) for message in kept)
-                    + current_cost
-                    + _estimate_tools(ordered_tools)
-                )
+                proposed_cost = estimate_message_tokens(proposed_system) + current_cost + tools_cost
                 if proposed_cost <= self._token_budget:
                     selected_memories.append(candidate)
 
@@ -263,15 +302,39 @@ class ContextAssembler:
                 "system",
                 _serialize_system(self._persona, manifest, time_context, profile_items, tuple(selected_memories)),
             )
+            remaining = self._token_budget - estimate_message_tokens(system) - current_cost - tools_cost
+            kept_reversed: list[Message] = []
+            for message in reversed(prior):
+                cost = estimate_message_tokens(message)
+                if cost <= remaining:
+                    kept_reversed.append(message)
+                    remaining -= cost
+            kept = tuple(reversed(kept_reversed))
             messages = (system, *kept, current_message)
-            estimated = sum(estimate_message_tokens(message) for message in messages) + _estimate_tools(ordered_tools)
+            estimated = sum(estimate_message_tokens(message) for message in messages) + tools_cost
             if estimated > self._token_budget:
                 raise ValidationError("context exceeds token budget", code="context_budget_exceeded")
+
+            omitted_turns = len(prior) - len(kept)
+            omitted_memories = len(memory_items) - len(selected_memories)
+            diagnostics = ContextDiagnostics(
+                budget_tokens=self._token_budget,
+                estimated_tokens=estimated,
+                retained_profile=len(profile_items),
+                retained_turns=len(kept),
+                retained_memories=len(selected_memories),
+                omitted_turns=omitted_turns,
+                omitted_memories=omitted_memories,
+                reduced_context=bool(omitted_turns or omitted_memories),
+            )
             return Ok(
                 AssembledContext(
                     request=ModelRequest(task=task, messages=messages, tools=ordered_tools),
                     estimated_tokens=estimated,
-                    omitted_turns=len(prior) - len(kept),
+                    omitted_turns=omitted_turns,
+                    omitted_memories=omitted_memories,
+                    reduced_context=diagnostics.reduced_context,
+                    diagnostics=diagnostics,
                 )
             )
         except (TypeError, ValueError, ValidationError) as error:

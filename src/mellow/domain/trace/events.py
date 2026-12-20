@@ -95,11 +95,16 @@ class FieldType(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class FieldSpec:
-    """One field of an event kind's data. Every field is required; ``nullable`` allows ``None``."""
+    """One field of an event kind's data.
+
+    New observability fields may be optional so older persisted trace events
+    remain readable while current emitters add safe diagnostics.
+    """
 
     name: str
     type: FieldType
     nullable: bool = False
+    required: bool = True
     minimum: float = 0
     maximum: float = _MAX_COUNT
     max_length: int = MAX_IDENT_LENGTH
@@ -138,6 +143,10 @@ EVENT_SCHEMAS: Mapping[EventKind, tuple[FieldSpec, ...]] = MappingProxyType(
             _f("approx_tokens", _I),
             _f("budget_tokens", _I),
             _f("manifest_included", _B),
+            # Optional for backwards-compatible replay of older trace rows.
+            _f("omitted_turns", _I, required=False),
+            _f("omitted_memories", _I, required=False),
+            _f("reduced_context", _B, required=False),
         ),
         EventKind.MODEL_CALL: (
             _f("task", _EN, choices=_TASKS),
@@ -331,6 +340,8 @@ def validate_event_data(
     out: dict[str, JsonValue] = {}
     for spec in specs:
         if spec.name not in data:
+            if not spec.required:
+                continue
             return _invalid(f"{kind.value}: missing required field {spec.name!r}")
         value = data[spec.name]
         if value is None:
