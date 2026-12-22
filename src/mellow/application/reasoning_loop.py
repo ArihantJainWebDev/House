@@ -60,6 +60,7 @@ class Completed:
     chars: int
     chunks: int
     trace_id: str | None = None
+    reduced_capability: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +69,7 @@ class Incomplete:
     chars: int = 0
     chunks: int = 0
     trace_id: str | None = None
+    reduced_capability: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,12 +78,14 @@ class Failed:
     retryable: bool = False
     safe_message: str = "The request failed."
     trace_id: str | None = None
+    reduced_capability: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class Cancelled:
     reason: str = "cancelled"
     trace_id: str | None = None
+    reduced_capability: bool = False
 
 
 ReasoningEvent = TextDelta | ToolStarted | ToolFinished | Completed | Incomplete | Failed | Cancelled
@@ -347,6 +351,7 @@ class ReasoningLoop:
         total_text: list[str] = []
         chunks = 0
         rounds = 0
+        reduced_capability = False
 
         while True:
             saw_completion = False
@@ -369,6 +374,7 @@ class ReasoningLoop:
                     yield Failed("sensitivity_local_required", safe_message="This request requires local handling.")
                     return
                 upstream = self._provider.stream(request)
+                reduced_capability = bool(getattr(self._provider, "last_route_reduced", False))
                 async for event in upstream:
                     if isinstance(event, ModelTextDelta):
                         chunks += 1
@@ -381,7 +387,7 @@ class ReasoningLoop:
                     elif isinstance(event, ErrorEvent):
                         saw_error = True
                         self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": len("".join(total_text)), "chunks": chunks, "error_code": event.code})
-                        yield Failed(event.code, event.retryable, event.safe_message)
+                        yield Failed(event.code, event.retryable, event.safe_message, reduced_capability=reduced_capability)
                         return
                     elif isinstance(event, ModelCompleted):
                         saw_completion = True
@@ -389,7 +395,7 @@ class ReasoningLoop:
                         break
             except asyncio.CancelledError:
                 self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "cancelled", "chars": len("".join(total_text)), "chunks": chunks, "error_code": "cancelled"})
-                yield Cancelled()
+                yield Cancelled(reduced_capability=reduced_capability)
                 raise
 
             # Explicitly close the provider stream so its attempt recorder runs
@@ -400,12 +406,12 @@ class ReasoningLoop:
 
             if not saw_completion and not saw_error:
                 self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "truncated", "chars": len("".join(total_text)), "chunks": chunks, "error_code": None})
-                yield Incomplete(chars=len("".join(total_text)), chunks=chunks)
+                yield Incomplete(chars=len("".join(total_text)), chunks=chunks, reduced_capability=reduced_capability)
                 self._update_state(state, current, total_text)
                 return
             if not pending_calls:
                 self._emit(trace, EventKind.REPLY_COMPLETED, {"finish_reason": finish_reason, "chars": len("".join(total_text)), "chunks": chunks})
-                yield Completed(finish_reason, len("".join(total_text)), chunks)
+                yield Completed(finish_reason, len("".join(total_text)), chunks, reduced_capability=reduced_capability)
                 self._update_state(state, current, total_text)
                 return
 
@@ -454,7 +460,8 @@ class ReasoningLoop:
                 return
             assembled = self._assembler.assemble(manifest=manifest, time_context=captured, recent_turns=turns,
                                                  current_message=current, profile=profile, memories=memories,
-                                                 tools=() if force_final else tools)
+                                                 tools=() if force_final else tools,
+                                                 reduced_capability=reduced_capability)
             if isinstance(assembled, Err):
                 self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": len("".join(total_text)), "chunks": chunks, "error_code": assembled.error.code})
                 yield Failed(assembled.error.code, safe_message="The request context is invalid.")

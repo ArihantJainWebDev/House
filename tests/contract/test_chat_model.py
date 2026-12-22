@@ -288,8 +288,13 @@ class HttpDriver(ModelDriver):
         return _sse({"choices": [], "usage": wire})
 
     def supports(self, code: ProviderErrorCode) -> bool:
-        # configuration and unknown cannot be produced by an HTTP exchange.
-        return code not in (ProviderErrorCode.CONFIGURATION, ProviderErrorCode.UNKNOWN)
+        # configuration, unknown, and no-provider routing decisions cannot be
+        # produced by an HTTP exchange.
+        return code not in (
+            ProviderErrorCode.CONFIGURATION,
+            ProviderErrorCode.UNKNOWN,
+            ProviderErrorCode.NO_PROVIDER,
+        )
 
     def normal(
         self,

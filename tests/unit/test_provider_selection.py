@@ -25,6 +25,9 @@ from mellow.shared.types import Err, Ok
 
 RETRYABLE = [c for c in ProviderErrorCode if is_retryable(c)]
 FATAL = [c for c in ProviderErrorCode if not is_retryable(c)]
+# No-provider routing failures are planned before any attempt, so they never
+# appear as a chain entry failure in decide_next tests.
+ROUTING_ONLY = {ProviderErrorCode.NO_PROVIDER}
 
 A = ModelRef("groq", "m-a")
 B = ModelRef("openrouter", "m-b")

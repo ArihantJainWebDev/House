@@ -191,19 +191,19 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
 
 ### 7. Provider quota tracking and local/offline routing (CP6)
 
-- [ ] 7.1 Implement `QuotaLedger` persistence and accounting for provider, period, request count, input tokens, output tokens, known limits, and update time. Record accepted requests and reported usage only; never store request content or Sensitive Data.
+- [x] 7.1 Implement `QuotaLedger` persistence and accounting for provider, period, request count, input tokens, output tokens, known limits, and update time. Record accepted requests and reported usage only; never store request content or Sensitive Data.
   - _Depends on:_ 1.3, 2.1, 6.2
   - _Requirements:_ 8.1
 
-- [ ] 7.2 Extend Provider Layer selection with quota thresholds, next-provider routing, Hosted Model availability checks, Local Model fallback, and reduced-capability status. Preserve Sensitivity Gate decisions so Sensitive Data remains local even when Hosted Models are under quota.
+- [x] 7.2 Extend Provider Layer selection with quota thresholds, next-provider routing, Hosted Model availability checks, Local Model fallback, and reduced-capability status. Preserve Sensitivity Gate decisions so Sensitive Data remains local even when Hosted Models are under quota.
   - _Depends on:_ 7.1, 6.1, 1.4
   - _Requirements:_ 5.2, 8.1, 8.2, 8.3, 8.4
 
-- [ ] 7.3 Write quota and offline-routing tests for cumulative requests/tokens, near-limit fallback, unreachable Hosted Models, Local Model selection, reduced-capability messaging, no-provider typed failure, and content-free quota records.
+- [x] 7.3 Write quota and offline-routing tests for cumulative requests/tokens, near-limit fallback, unreachable Hosted Models, Local Model selection, reduced-capability messaging, no-provider typed failure, and content-free quota records.
   - _Depends on:_ 7.2
   - _Requirements:_ 8.1, 8.2, 8.3, 8.4
 
-- [ ] 7.4 **CP6 checkpoint.** Run quota, provider, and offline tests with Hosted Models disabled, verify Local Model routing and reduced-capability status, write `docs/evidence/m02-cp6-offline-routing.md`, commit `checkpoint(m02): add quota and offline routing`, and push.
+- [x] 7.4 **CP6 checkpoint.** Run quota, provider, and offline tests with Hosted Models disabled, verify Local Model routing and reduced-capability status, write `docs/evidence/m02-cp6-offline-routing.md`, commit `checkpoint(m02): add quota and offline routing`, and push.
   - _Depends on:_ 7.3
   - _Requirements:_ 8.1, 8.2, 8.3, 8.4
 

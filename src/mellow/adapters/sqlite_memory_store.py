@@ -43,6 +43,7 @@ from mellow.memory.types import (
     MemorySource,
     MemoryVersion,
     MemoryVersionId,
+    QuotaLedger,
     RecordId,
     SensitivityClass,
     SessionId,
@@ -1619,6 +1620,108 @@ class SqliteMemoryStore:
     recover_expired_leases = recover_expired_extraction_leases
     release_extraction_job = release_extraction
 
+    # --- content-free provider quota accounting ---------------------------
+
+    def load_quota(self, provider: str, at):
+        """Return the ledger for ``provider`` in the period covering ``at``.
+
+        The lookup matches on the period bounds, not just the primary key, so
+        a ledger written for a period that contains ``at`` is found even when
+        its ``period_start`` differs from the instant's own day boundary.
+        Malformed rows are safe failures: they return ``Err(STORAGE)``
+        without echoing row contents.
+        """
+        if not isinstance(provider, str) or not provider.strip() or "\x00" in provider:
+            return _memory_error(FailureCode.VALIDATION)
+        try:
+            moment = format_timestamp(at)
+        except Exception as exc:
+            return _memory_error(FailureCode.VALIDATION, exc)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                row = self._conn.execute(
+                    "SELECT provider, period_start, period_end, request_count, input_tokens, "
+                    "output_tokens, request_limit, input_token_limit, output_token_limit, updated_at "
+                    "FROM quota_ledger WHERE provider = ? AND period_start <= ? AND period_end > ? "
+                    "ORDER BY period_start DESC LIMIT 1",
+                    (provider, moment, moment),
+                ).fetchone()
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+        if row is None:
+            return Ok(None)
+        try:
+            period_start = parse_timestamp(row[1])
+            period_end = parse_timestamp(row[2])
+            updated_at = parse_timestamp(row[9])
+            if period_start is None or period_end is None or updated_at is None:
+                return _memory_error(FailureCode.STORAGE)
+            return Ok(
+                QuotaLedger(
+                    provider=str(row[0]),
+                    period_start=period_start,
+                    period_end=period_end,
+                    request_count=int(row[3]),
+                    input_tokens=int(row[4]),
+                    output_tokens=int(row[5]),
+                    request_limit=int(row[6]) if row[6] is not None else None,
+                    input_token_limit=int(row[7]) if row[7] is not None else None,
+                    output_token_limit=int(row[8]) if row[8] is not None else None,
+                    updated_at=updated_at,
+                )
+            )
+        except (TypeError, ValueError):
+            return _memory_error(FailureCode.STORAGE)
+
+    def record_quota(self, ledger: QuotaLedger) -> Result[None, MemoryFailure]:
+        """Upsert one provider's usage totals for its accounting period.
+
+        The write is content-free by construction: the table and the
+        ``QuotaLedger`` value carry only a provider name, counters, limits,
+        and timestamps (requirement 8.1, design Property 10).
+        """
+        if not isinstance(ledger, QuotaLedger):
+            return _memory_error(FailureCode.VALIDATION)
+        with self._lock:
+            if self._conn is None:
+                return self._closed()
+            try:
+                with self.transaction() as connection:
+                    connection.execute(
+                        "INSERT INTO quota_ledger "
+                        "(provider, period_start, period_end, request_count, input_tokens, "
+                        "output_tokens, request_limit, input_token_limit, output_token_limit, updated_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                        "ON CONFLICT (provider, period_start) DO UPDATE SET "
+                        "period_end = excluded.period_end, "
+                        "request_count = excluded.request_count, "
+                        "input_tokens = excluded.input_tokens, "
+                        "output_tokens = excluded.output_tokens, "
+                        "request_limit = excluded.request_limit, "
+                        "input_token_limit = excluded.input_token_limit, "
+                        "output_token_limit = excluded.output_token_limit, "
+                        "updated_at = excluded.updated_at",
+                        (
+                            ledger.provider,
+                            format_timestamp(ledger.period_start),
+                            format_timestamp(ledger.period_end),
+                            ledger.request_count,
+                            ledger.input_tokens,
+                            ledger.output_tokens,
+                            ledger.request_limit,
+                            ledger.input_token_limit,
+                            ledger.output_token_limit,
+                            format_timestamp(ledger.updated_at),
+                        ),
+                    )
+            except sqlite3.IntegrityError as exc:
+                return _memory_error(FailureCode.CONFLICT, exc)
+            except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+        return Ok(None)
+
     def close(self) -> None:
         with self._lock:
             connection, self._conn = self._conn, None
@@ -1643,6 +1746,33 @@ class SqliteMemoryStore:
 SqliteMemoryMigrationRunner = MigrationRunner
 open_memory_store = SqliteMemoryStore.open
 
+
+class SqliteQuotaLedgerStore:
+    """``QuotaLedgerStore`` port adapter over one ``SqliteMemoryStore``.
+
+    The port's methods return the ledger (or ``None``) directly and raise
+    nothing, while the underlying store methods return typed ``Result``
+    values.  This adapter is the single place that translates between the
+    two conventions for callers that inject the port.
+    """
+
+    def __init__(self, store: SqliteMemoryStore) -> None:
+        if not isinstance(store, SqliteMemoryStore):
+            raise TypeError("SqliteQuotaLedgerStore needs a SqliteMemoryStore")
+        self._store = store
+
+    def load(self, provider: str, at) -> QuotaLedger | None:
+        result = self._store.load_quota(provider, at)
+        if isinstance(result, Err):
+            return None
+        return result.value
+
+    def record(self, ledger: QuotaLedger) -> None:
+        result = self._store.record_quota(ledger)
+        if isinstance(result, Err):
+            raise MemoryFailure(result.error.failure_code)
+
+
 __all__ = [
     "DEFAULT_BUSY_TIMEOUT_MS",
     "M02_MIGRATION",
@@ -1654,5 +1784,6 @@ __all__ = [
     "SCHEMA_VERSION",
     "SqliteMemoryMigrationRunner",
     "SqliteMemoryStore",
+    "SqliteQuotaLedgerStore",
     "open_memory_store",
 ]

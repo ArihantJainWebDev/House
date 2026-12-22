@@ -56,6 +56,7 @@ class ProviderErrorCode(StrEnum):
     NOT_FOUND = "not_found"
     INVALID_REQUEST = "invalid_request"
     CONFIGURATION = "configuration"
+    NO_PROVIDER = "provider_unavailable"
     UNKNOWN = "unknown"
 
 
@@ -81,6 +82,9 @@ _TABLE: MappingProxyType[ProviderErrorCode, _Entry] = MappingProxyType(
         _C.NOT_FOUND: _Entry(False, "The model provider could not find the model or endpoint."),
         _C.INVALID_REQUEST: _Entry(False, "The model provider rejected the request as invalid."),
         _C.CONFIGURATION: _Entry(False, "The model provider is not configured correctly."),
+        # Fatal: routing found no candidate at all (nothing configured,
+        # nothing reachable). Requirement 8: the reply fails safely and typed.
+        _C.NO_PROVIDER: _Entry(False, "No model provider is available."),
         _C.UNKNOWN: _Entry(False, "The model provider call failed for an unrecognised reason."),
     }
 )

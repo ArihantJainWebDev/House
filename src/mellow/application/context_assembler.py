@@ -24,6 +24,13 @@ MESSAGE_OVERHEAD = 4
 TOOL_CALL_OVERHEAD = 8
 TOOL_SPEC_OVERHEAD = 4
 
+SERVICE_STATUS_CODES = frozenset({"reduced_capability"})
+"""Closed set of service status codes allowed in the system context.
+
+``reduced_capability`` is the requirement 8.4 status: only Local Models are
+available, so the model must tell the Owner that capabilities are reduced.
+The code is a fixed token, never free-form status text."""
+
 
 def _json_value(value: object) -> object:
     """Convert immutable JSON containers used by domain values to JSON values."""
@@ -113,6 +120,7 @@ def _serialize_system(
     time_context: TimeContext,
     profile: Sequence[SafeProfileSummary | ProfileProjection],
     memories: Sequence[MemoryHit],
+    service_status: str | None = None,
 ) -> str:
     elapsed: float | None
     if time_context.elapsed_since_previous is None:
@@ -145,6 +153,10 @@ def _serialize_system(
             "elapsed_seconds": elapsed,
         },
     }
+    if service_status is not None:
+        # Fixed code from the closed set above, so the system prompt gains a
+        # status section without admitting free-form status text.
+        payload["service_status"] = service_status
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -232,9 +244,18 @@ class ContextAssembler:
         memories: Iterable[MemoryHit] = (),
         tools: Iterable[ToolSpec] = (),
         task: ModelTask = ModelTask.CHAT,
+        reduced_capability: bool = False,
     ) -> Result[AssembledContext, ValidationError]:
-        """Assemble a request, retaining the newest prior turns that fit."""
+        """Assemble a request, retaining the newest prior turns that fit.
+
+        ``reduced_capability`` adds the fixed ``reduced_capability`` service
+        status to the system prompt (requirement 8.4) so the model tells the
+        Owner that only Local Models are available.
+        """
         try:
+            if not isinstance(reduced_capability, bool):
+                raise ValidationError("reduced capability flag is invalid", code="context_invalid_input")
+            service_status = "reduced_capability" if reduced_capability else None
             if not isinstance(manifest, CapabilityManifest):
                 raise ValidationError("manifest must be a CapabilityManifest", code="context_invalid_manifest")
             if not isinstance(time_context, TimeContext):
@@ -275,7 +296,7 @@ class ContextAssembler:
                     ),
                 )
             )
-            base_system = Message("system", _serialize_system(self._persona, manifest, time_context, profile_items, ()))
+            base_system = Message("system", _serialize_system(self._persona, manifest, time_context, profile_items, (), service_status))
             current_cost = estimate_message_tokens(current_message)
             tools_cost = _estimate_tools(ordered_tools)
             fixed_cost = estimate_message_tokens(base_system) + current_cost + tools_cost
@@ -292,7 +313,7 @@ class ContextAssembler:
             for candidate in ordered_memories:
                 proposed = tuple((*selected_memories, candidate))
                 proposed_system = Message(
-                    "system", _serialize_system(self._persona, manifest, time_context, profile_items, proposed)
+                    "system", _serialize_system(self._persona, manifest, time_context, profile_items, proposed, service_status)
                 )
                 proposed_cost = estimate_message_tokens(proposed_system) + current_cost + tools_cost
                 if proposed_cost <= self._token_budget:
@@ -300,7 +321,7 @@ class ContextAssembler:
 
             system = Message(
                 "system",
-                _serialize_system(self._persona, manifest, time_context, profile_items, tuple(selected_memories)),
+                _serialize_system(self._persona, manifest, time_context, profile_items, tuple(selected_memories), service_status),
             )
             remaining = self._token_budget - estimate_message_tokens(system) - current_cost - tools_cost
             kept_reversed: list[Message] = []
