@@ -17,7 +17,7 @@ from mellow.adapters.http_model import HttpChatModel, default_base_url
 from mellow.adapters.key_provider import WindowsDpapiKeyProvider, DeterministicFakeKeyProvider
 from mellow.adapters.provider_fake import ScriptedChatModel, text_reply
 from mellow.adapters.sqlite_trace_store import SqliteTraceStore
-from mellow.adapters.sqlite_memory_store import SqliteMemoryStore
+from mellow.adapters.sqlite_memory_store import SqliteMemoryStore, SqliteQuotaLedgerStore
 from mellow.adapters.sqlite_profile_store import SqliteProfileProjectionStore
 from mellow.adapters.system_clock import SystemClock
 from mellow.application.context_assembler import ContextAssembler
@@ -33,6 +33,7 @@ from mellow.domain.trace.bus import TraceBus
 from mellow.domain.trace.emitter import ContextTraceRecorder, TraceEmitter
 from mellow.domain.trace.redaction import Redactor
 from mellow.features.capability_status import register as register_capability_status
+from mellow.features.memory_controls import register as register_memory_controls
 from mellow.features.screen_stub import register as register_screen_stub
 from mellow.interfaces.api.app import create_app as create_api_app
 from mellow.backup.service import VerifiedBackupService
@@ -42,6 +43,7 @@ from mellow.privacy.sensitivity_gate import (
     SensitivityCategoryError,
 )
 from mellow.profile.projector import ProfileProjector
+from mellow.quota.accounting import QuotaAccountant, ProviderQuotaLimits
 from mellow.retrieval import MemoryRetrievalService
 from mellow.ports.chat_model import ModelRef, ModelTask
 from mellow.ports.health import HealthCheck, HealthStatus
@@ -225,6 +227,20 @@ def build_core(
     if settings.backup_schedule != "disabled":
         backup_service.schedule_backups()
 
+    # Quota accountant for provider usage tracking (uses the canonical SQLite store via adapter)
+    quota_ledger_store = SqliteQuotaLedgerStore(memory.value)
+    quota_accountant = QuotaAccountant(
+        quota_ledger_store,
+        now,
+        limits={
+            "groq": ProviderQuotaLimits("groq", request_limit=1000),
+            "openrouter": ProviderQuotaLimits("openrouter", request_limit=1000),
+            "nvidia": ProviderQuotaLimits("nvidia", request_limit=1000),
+            "local": ProviderQuotaLimits("local", request_limit=1000),
+        },
+        thresholds={"groq": 0.8, "openrouter": 0.8, "nvidia": 0.8},
+    )
+
     memory_projection_store = SqliteProfileProjectionStore(memory.value)
     profile_projector = ProfileProjector(memory.value, memory_projection_store, now)
     retrieval = MemoryRetrievalService(memory.value)
@@ -248,6 +264,15 @@ def build_core(
     )
     memory_service = MemoryService(
         memory.value, now, sensitivity_gate=sensitivity_gate
+    )
+    # Register memory controls after memory_service is created
+    register_memory_controls(
+        registry,
+        memory_service,
+        quota_accountant,
+        backup_service,
+        profile_projector,
+        provider,
     )
     sessions: dict[str, ConversationState] = {}
     query = QueryContext(registry, built_manifest.value, health)

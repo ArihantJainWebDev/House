@@ -231,7 +231,7 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
 
 ### 9. Memory API and CLI controls (CP8)
 
-- [ ] 9.1 Add Core Service application commands and registered tools for memory inspection, correction/supersession, forget, export, reset confirmation, Private Mode, profile inspection, topic pause/resume, backup status, provider quota, and reduced-capability status. Validate Owner controls at the application boundary and return safe structured results.
+- [x] 9.1 Add Core Service application commands and registered tools for memory inspection, correction/supersession, forget, export, reset confirmation, Private Mode, profile inspection, topic pause/resume, backup status, provider quota, and reduced-capability status. Validate Owner controls at the application boundary and return safe structured results.
   - _Depends on:_ 3.5, 4.4, 7.3, 8.4
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 3.2, 6.3, 7.1, 7.3, 8.1, 8.4
 
