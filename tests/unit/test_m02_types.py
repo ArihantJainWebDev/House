@@ -148,7 +148,7 @@ def test_required_models_validate_ranges_and_states() -> None:
     with pytest.raises(ValidationError):
         QuotaLedger("provider", AT, AT, request_count=-1)
     with pytest.raises(ValidationError):
-        BackupManifest(BackupId("backup-1"), 0, "digest", 0, AT, BackupVerification.VERIFIED, "key")
+        BackupManifest(BackupId("backup-1"), 0, "digest", "plaintext-digest", 0, AT, BackupVerification.VERIFIED, "key")
 
     job = ExtractionJob(ExtractionJobId("job-1"), IDS["exchange"], LifecycleState.QUEUED, 0, AT, AT)
     assert job.failure_code is None

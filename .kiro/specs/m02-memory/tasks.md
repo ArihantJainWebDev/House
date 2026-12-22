@@ -209,23 +209,23 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
 
 ### 8. Backup creation, verification, restore, and extra destination (CP7)
 
-- [ ] 8.1 Implement `BackupService.create_verified_backup`: create encrypted snapshots using the selected O1 storage mechanism, record schema/key/digest/record-count metadata, restore into an isolated temporary location, compare canonical contents, and report success only after verification passes.
+- [x] 8.1 Implement `BackupService.create_verified_backup`: create encrypted snapshots using the selected O1 storage mechanism, record schema/key/digest/record-count metadata, restore into an isolated temporary location, compare canonical contents, and report success only after verification passes.
   - _Depends on:_ 2.6, 2.3
   - _Requirements:_ 3.2, 3.3
 
-- [ ] 8.2 Implement `BackupService.restore` with correct-key validation, schema migration into a fresh destination, integrity comparison, safe failure on wrong keys or corruption, and no mutation of the active store before validation completes.
+- [x] 8.2 Implement `BackupService.restore` with correct-key validation, schema migration into a fresh destination, integrity comparison, safe failure on wrong keys or corruption, and no mutation of the active store before validation completes.
   - _Depends on:_ 8.1, 2.1
   - _Requirements:_ 3.3, 3.4
 
-- [ ] 8.3 Implement configured backup scheduling and an additional destination adapter. Write encrypted backups to the extra destination without exposing plaintext, overwriting existing files, or bypassing verification.
+- [x] 8.3 Implement configured backup scheduling and an additional destination adapter. Write encrypted backups to the extra destination without exposing plaintext, overwriting existing files, or bypassing verification.
   - _Depends on:_ 8.1, 1.4
   - _Requirements:_ 3.2, 3.5
 
-- [ ] 8.4 Write backup tests for creation, temporary verification, restore equivalence, wrong-key failure, corrupted-backup failure, extra destination, collision refusal, schedule configuration, and no plaintext in backup manifests or logs.
+- [x] 8.4 Write backup tests for creation, temporary verification, restore equivalence, wrong-key failure, corrupted-backup failure, extra destination, collision refusal, schedule configuration, and no plaintext in backup manifests or logs.
   - _Depends on:_ 8.2, 8.3
   - _Requirements:_ 3.2, 3.3, 3.4, 3.5, 5.3
 
-- [ ] 8.5 **CP7 checkpoint.** Create and verify an encrypted backup, restore it to a temporary store, compare records/versions/sources/profile/topic state, verify the extra destination, write `docs/evidence/m02-cp7-backup.md`, commit `checkpoint(m02): add verified backup and restore`, and push.
+- [x] 8.5 **CP7 checkpoint.** Create and verify an encrypted backup, restore it to a temporary store, compare records/versions/sources/profile/topic state, verify the extra destination, write `docs/evidence/m02-cp7-backup.md`, commit `checkpoint(m02): add verified backup and restore`, and push.
   - _Depends on:_ 8.4
   - _Requirements:_ 3.2, 3.3, 3.4, 3.5
 

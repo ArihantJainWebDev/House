@@ -12,7 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from mellow.adapters.encrypted_store import AesGcmEncryptedStore
 from mellow.adapters.http_model import HttpChatModel, default_base_url
+from mellow.adapters.key_provider import WindowsDpapiKeyProvider, DeterministicFakeKeyProvider
 from mellow.adapters.provider_fake import ScriptedChatModel, text_reply
 from mellow.adapters.sqlite_trace_store import SqliteTraceStore
 from mellow.adapters.sqlite_memory_store import SqliteMemoryStore
@@ -33,6 +35,7 @@ from mellow.domain.trace.redaction import Redactor
 from mellow.features.capability_status import register as register_capability_status
 from mellow.features.screen_stub import register as register_screen_stub
 from mellow.interfaces.api.app import create_app as create_api_app
+from mellow.backup.service import VerifiedBackupService
 from mellow.memory.service import MemoryService
 from mellow.privacy.sensitivity_gate import (
     ConfiguredSensitivityGate,
@@ -73,12 +76,15 @@ class CoreApplication:
     provider: Any
     sessions: dict[str, ConversationState]
     memory_service: Any = None
+    backup_service: Any = None
 
     def close(self) -> None:
         self.sessions.clear()
         self.trace_bus.close()
         self.trace_store.close()
         self.memory_store.close()
+        if self.backup_service is not None:
+            self.backup_service.cancel_scheduled_backups()
         close = getattr(self.provider, "aclose", None)
         # HttpChatModel clients are closed by the process shutdown boundary;
         # this synchronous method intentionally does not run an event loop.
@@ -192,6 +198,36 @@ def build_core(
     memory_projection_store = SqliteProfileProjectionStore(memory.value)
     profile_projector = ProfileProjector(memory.value, memory_projection_store, now)
     retrieval = MemoryRetrievalService(memory.value)
+
+    # Key provider for encrypted store and backup
+    key_path = store_path.with_suffix(".key")
+    if provider_mode == "scripted":
+        key_provider = DeterministicFakeKeyProvider(b"m02-test-key", key_reference="fake-m02")
+    else:
+        key_provider = WindowsDpapiKeyProvider(key_path, key_reference=settings.key_reference)
+
+    # Encrypted store wrapper for encrypted export/backup
+    encrypted_store = AesGcmEncryptedStore(
+        key_provider,
+        schema_version=2,
+        backing_store=memory.value,
+    )
+
+    # Backup service uses encrypted store for encrypted exports
+    backup_service = VerifiedBackupService(
+        encrypted_store,
+        key_provider,
+        schedule=settings.backup_schedule,
+        extra_destinations=settings.backup_destinations,
+        clock=now.now_utc,
+        store_factory=lambda path, clock: SqliteMemoryStore.open(path, clock),
+    )
+    if settings.backup_schedule != "disabled":
+        backup_service.schedule_backups()
+
+    memory_projection_store = SqliteProfileProjectionStore(memory.value)
+    profile_projector = ProfileProjector(memory.value, memory_projection_store, now)
+    retrieval = MemoryRetrievalService(memory.value)
     bus = TraceBus()
     redactor = Redactor(secret.reveal() for secret in (settings.groq_api_key, settings.openrouter_api_key, settings.nvidia_api_key) if secret is not None)
     emitter = TraceEmitter(store.value, bus, redactor, now)
@@ -224,7 +260,7 @@ def build_core(
         token,
         session_states=sessions,
     )
-    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, memory.value, bus, emitter, provider, sessions, memory_service))
+    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, memory.value, bus, emitter, provider, sessions, memory_service, backup_service))
 
 
 @dataclass(slots=True)

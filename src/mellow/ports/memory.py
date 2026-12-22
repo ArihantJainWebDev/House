@@ -56,6 +56,8 @@ class ExportManifest:
     destination: Path
     record_count: int
     content_digest: str
+    plaintext_digest: str | None = None
+    backup_id: str | None = None
 
 
 class MemoryStore(Protocol):

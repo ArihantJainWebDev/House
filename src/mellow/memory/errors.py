@@ -34,6 +34,7 @@ class FailureCode(StrEnum):
     NOT_FOUND = "memory_not_found"
     CONFLICT = "memory_conflict"
     PRIVATE_MODE = "memory_private_mode"
+    CONFIGURATION = "memory_configuration"
     UNKNOWN = "memory_unknown"
 
 
@@ -57,6 +58,7 @@ _MESSAGES = MappingProxyType(
         FailureCode.NOT_FOUND: "The requested memory item was not found.",
         FailureCode.CONFLICT: "The memory operation conflicts with current state.",
         FailureCode.PRIVATE_MODE: "The operation is unavailable in Private Mode.",
+        FailureCode.CONFIGURATION: "The memory configuration is invalid.",
         FailureCode.UNKNOWN: "The memory operation failed.",
     }
 )

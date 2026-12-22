@@ -518,6 +518,7 @@ class BackupManifest:
     backup_id: BackupId
     schema_version: int
     encrypted_payload_digest: str
+    plaintext_digest: str
     record_count: int
     created_at: datetime
     verification: BackupVerification
@@ -531,6 +532,7 @@ class BackupManifest:
         if not isinstance(self.record_count, int) or isinstance(self.record_count, bool) or self.record_count < 0:
             raise _invalid()
         _required_text(self.encrypted_payload_digest)
+        _required_text(self.plaintext_digest)
         _required_text(self.key_reference)
         object.__setattr__(self, "created_at", _utc(self.created_at))
 

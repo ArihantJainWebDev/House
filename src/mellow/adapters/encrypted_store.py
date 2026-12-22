@@ -16,7 +16,7 @@ import os
 import secrets
 import struct
 import tempfile
-from datetime import datetime
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import Final, Generic, TypeVar
 
@@ -392,8 +392,12 @@ class AesGcmEncryptedStore(Generic[KeyProviderLike]):
     def forget(self, selector: ForgetSelector):
         return self._delegate().forget(selector)
 
-    def export(self, destination: Path):
-        """Encrypt the canonical snapshot before publishing it at destination."""
+    def export(self, destination: Path, backup_id: str | None = None):
+        """Encrypt the canonical snapshot before publishing it at destination.
+
+        If backup_id is provided, it will be included in the ExportManifest for
+        correlation with the backup service's tracking.
+        """
         if not isinstance(destination, Path):
             return Err(MemoryFailure(FailureCode.VALIDATION))
         destination = destination.absolute()
@@ -414,9 +418,9 @@ class AesGcmEncryptedStore(Generic[KeyProviderLike]):
             if isinstance(result, Err):
                 return result
             plaintext = temporary.read_bytes()
-            digest = result.value.content_digest
+            plaintext_digest = result.value.content_digest
             envelope = self.encrypt_content(
-                plaintext, record_id="export", version_id=digest
+                plaintext, record_id="export", version_id=plaintext_digest
             )
             if destination.exists():
                 return Err(MemoryFailure(FailureCode.CONFLICT))
@@ -433,11 +437,15 @@ class AesGcmEncryptedStore(Generic[KeyProviderLike]):
             finally:
                 if descriptor != -1:
                     os.close(descriptor)
+            if backup_id is None:
+                backup_id = f"bkp-{hashlib.sha256(f'{datetime.now(UTC).isoformat()}{destination}'.encode()).hexdigest()[:16]}"
             return Ok(
                 ExportManifest(
                     destination,
                     result.value.record_count,
                     hashlib.sha256(envelope).hexdigest(),
+                    plaintext_digest,
+                    backup_id,
                 )
             )
         except MemoryFailure as error:
@@ -452,6 +460,9 @@ class AesGcmEncryptedStore(Generic[KeyProviderLike]):
 
     def reset(self, confirmation: ResetConfirmation):
         return self._delegate().reset(confirmation)
+
+    def close(self) -> None:
+        return self._delegate().close()
 
 
 EncryptedStoreAdapter = AesGcmEncryptedStore
