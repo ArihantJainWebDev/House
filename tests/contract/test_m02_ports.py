@@ -58,7 +58,7 @@ def test_m02_ports_are_protocols() -> None:
         (KeyProvider, {"load_or_create"}),
         (BackupService, {"create_verified_backup", "restore"}),
         (MemoryExtractor, {"extract"}),
-        (SensitivityGate, {"assess"}),
+        (SensitivityGate, {"assess", "redact", "redact_value"}),
         (QuotaLedgerStore, {"load", "record"}),
         (TraceSink, {"emit"}),
         (Clock, {"now_utc"}),

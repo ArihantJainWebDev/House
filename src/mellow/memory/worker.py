@@ -8,7 +8,7 @@ validation, and bounded retry decisions.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Callable
 
@@ -21,10 +21,13 @@ from mellow.memory.types import (
     LifecycleState,
     MemoryRecord,
     MemorySource,
+    SensitivityClass,
     SourceId,
     SourceKind,
 )
 from mellow.ports.memory import MemoryExtractor, MemoryStore
+from mellow.ports.privacy import SensitivityDecision, SensitivityGate
+from mellow.ports.trace import TraceSink
 from mellow.shared.clock import Clock
 from mellow.shared.types import Err, Ok, Result
 
@@ -83,6 +86,8 @@ class ExtractionWorker:
         config: ExtractionWorkerConfig | None = None,
         index_hook: Hook | None = None,
         profile_hook: Hook | None = None,
+        sensitivity_gate: SensitivityGate | None = None,
+        trace_sink: TraceSink | None = None,
     ) -> None:
         if not isinstance(worker_id, str) or not worker_id.strip() or "\x00" in worker_id:
             raise ValueError("worker id must be a safe non-empty value")
@@ -94,6 +99,10 @@ class ExtractionWorker:
         self._config = config or ExtractionWorkerConfig()
         self._index_hook = index_hook
         self._profile_hook = profile_hook
+        self._sensitivity_gate = sensitivity_gate or getattr(
+            memory_service, "sensitivity_gate", None
+        )
+        self._trace_sink = trace_sink
 
     @property
     def worker_id(self) -> str:
@@ -143,10 +152,25 @@ class ExtractionWorker:
         if self._private(exchange):
             return self._complete_without_records(job, exchange, now)
 
+        # Apply the Sensitivity Gate before deriving records.  A redacted
+        # representation is safe for the local extractor; content whose
+        # redaction cannot be trusted fails closed.
+        user_turn, allowed = self._gate_text(exchange.user_turn)
+        if not allowed:
+            return self._fail(job, FailureCode.SENSITIVITY, now)
+        assistant_turn, allowed = self._gate_text(exchange.assistant_turn)
+        if not allowed:
+            return self._fail(job, FailureCode.SENSITIVITY, now)
+        gated_exchange = (
+            exchange
+            if user_turn == exchange.user_turn and assistant_turn == exchange.assistant_turn
+            else replace(exchange, user_turn=user_turn, assistant_turn=assistant_turn)
+        )
+
         if self._extractor is None:
             return self._fail(job, FailureCode.EXTRACTION, now)
         try:
-            extracted = self._extractor.extract(exchange)
+            extracted = self._extractor.extract(gated_exchange)
         except MemoryFailure as error:
             return self._fail(job, error.failure_code, now)
         except Exception as exc:  # noqa: BLE001 - extractor details stay local
@@ -156,6 +180,16 @@ class ExtractionWorker:
         if isinstance(validation, Err):
             return self._fail(job, validation.error.failure_code, now)
         records = validation.value
+
+        # Derived metadata must not carry Sensitive Data into the store.
+        for record in records:
+            for value in (
+                record.subject_key,
+                record.record_kind,
+                record.topic_state.topic_key,
+            ):
+                if not self._is_safe_text(value):
+                    return self._fail(job, FailureCode.SENSITIVITY, now)
 
         # The extractor may run for an arbitrary amount of time. Re-check after
         # it returns, immediately before the store transaction can derive rows.
@@ -214,6 +248,57 @@ class ExtractionWorker:
         except Exception:
             # A privacy-state read that cannot be trusted must fail closed.
             return True
+
+    def _emit_sensitivity(self, decision: SensitivityDecision) -> None:
+        if self._trace_sink is None:
+            return
+        if getattr(self._sensitivity_gate, "trace_sink", None) is not None:
+            return
+        try:
+            from mellow.privacy.sensitivity_gate import SensitivityTraceEvent
+
+            self._trace_sink.emit(
+                SensitivityTraceEvent(
+                    getattr(decision, "category", "") or "unclassified",
+                    "local" if getattr(decision, "route_local", True) else "hosted",
+                    bool(getattr(decision, "redacted", False)),
+                )
+            )
+        except Exception:
+            return
+
+    def _gate_text(self, content: str) -> tuple[str, bool]:
+        gate = self._sensitivity_gate
+        if gate is None:
+            return content, True
+        try:
+            decision = gate.assess(content)
+            if not (decision.route_local or decision.redacted):
+                return content, True
+            self._emit_sensitivity(decision)
+            if not decision.redacted:
+                return content, False
+            redacted = gate.redact(content)
+        except Exception:
+            self._emit_sensitivity(
+                SensitivityDecision(
+                    SensitivityClass.SENSITIVE, True, False, "unclassified"
+                )
+            )
+            return content, False
+        if not isinstance(redacted, str) or redacted == content:
+            return content, False
+        return redacted, True
+
+    def _is_safe_text(self, content: str) -> bool:
+        gate = self._sensitivity_gate
+        if gate is None:
+            return True
+        try:
+            decision = gate.assess(content)
+        except Exception:
+            return False
+        return not (decision.route_local or decision.redacted)
 
     @staticmethod
     def _validate_records(value: object) -> Result[list[MemoryRecord], MemoryFailure]:

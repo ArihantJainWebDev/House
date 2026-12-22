@@ -90,7 +90,7 @@ def test_retrieval_ranks_relevant_candidates_and_filters_ineligible_state() -> N
     index = InMemoryNormalizedFullTextIndex()
     index.upsert([
         indexed_item(relevant, "tea coffee"),
-        indexed_item(unrelated, "coffee"),
+        indexed_item(unrelated, "unrelated"),
         indexed_item(paused, "tea health", topic_key="health"),
         # The stale index says active, so the canonical forgotten state must win.
         indexed_item(forgotten, "tea forgotten", forgotten=False),

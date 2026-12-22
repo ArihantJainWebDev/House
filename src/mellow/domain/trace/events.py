@@ -77,6 +77,7 @@ class EventKind(StrEnum):
     REPLY_DELTA = "reply.delta"
     REPLY_COMPLETED = "reply.completed"
     REPLY_INCOMPLETE = "reply.incomplete"
+    MEMORY_SENSITIVITY = "memory.sensitivity_decision"
     HEALTH_CHANGED = "health.changed"
 
 
@@ -117,7 +118,7 @@ _TIME_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{6})
 
 _CHANNELS = ("chat", "api", "eval")
 _TOOL_STATUSES = ("ok", "error", "unavailable", "invalid_arguments")
-_REPLY_REASONS = ("truncated", "cancelled", "error")
+_REPLY_REASONS = ("truncated", "cancelled", "error", "sensitivity")
 _HEALTH_KINDS = ("provider", "tool")
 _HEALTH_STATES = ("available", "unavailable", "unknown")
 _TASKS = tuple(t.value for t in ModelTask)
@@ -186,6 +187,13 @@ EVENT_SCHEMAS: Mapping[EventKind, tuple[FieldSpec, ...]] = MappingProxyType(
             _f("chars", _I),
             _f("chunks", _I),
             _f("error_code", _CD, nullable=True, max_length=MAX_CODE_LENGTH),
+        ),
+        EventKind.MEMORY_SENSITIVITY: (
+            # Only the decision shape: category, route, redaction state.  The
+            # classified value itself can never ride along (requirement 5.4).
+            _f("category", _CD, max_length=MAX_CODE_LENGTH),
+            _f("route", _EN, choices=("local", "hosted")),
+            _f("redacted", _B),
         ),
         EventKind.HEALTH_CHANGED: (
             _f("component", _ID, max_length=MAX_NAME_LENGTH),

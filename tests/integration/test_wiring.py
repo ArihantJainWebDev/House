@@ -127,3 +127,57 @@ def test_launcher_token_is_shared_without_repr_exposure_and_duplicate_lock(tmp_p
     second = launch(**kwargs)
     assert second.status == "already_running"
     first.handle.shutdown()
+
+
+def test_wiring_rejects_invalid_sensitivity_categories(tmp_path: Path) -> None:
+    settings = Settings(
+        owner_timezone=ZoneInfo("UTC"),
+        chat_models=(),
+        sensitivity_categories=("Bad Category",),
+    )
+    result = build_core(
+        settings,
+        store_path=tmp_path / "invalid.sqlite3",
+        token="wire-token",
+        provider_mode="scripted",
+    )
+    assert isinstance(result, Err)
+    assert result.error.code == "sensitivity_categories_invalid"
+    assert not (tmp_path / "invalid.sqlite3").exists()
+
+
+def test_wiring_redacts_configured_provider_secret_before_scripted_model(
+    tmp_path: Path,
+) -> None:
+    from mellow.bootstrap.settings import Secret
+
+    configured = "fictional-configured-provider-value-0001"
+    scripted = ScriptedChatModel([text_reply("fictional reply")])
+    settings = Settings(
+        owner_timezone=ZoneInfo("UTC"),
+        chat_models=(),
+        groq_api_key=Secret(configured),
+    )
+    result = build_core(
+        settings,
+        store_path=tmp_path / "configured.sqlite3",
+        token="wire-token",
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(result, Err), result
+    core = result.value
+    try:
+        with TestClient(core.app) as client:
+            response = client.post(
+                "/chat",
+                headers={"Authorization": "Bearer wire-token"},
+                json={"message": f"please use {configured}"},
+            )
+            assert response.status_code == 200
+        assert scripted.requests
+        assert configured not in repr(scripted.requests[0])
+        assert "[redacted:credentials]" in repr(scripted.requests[0])
+        assert core.memory_service is not None
+    finally:
+        core.close()

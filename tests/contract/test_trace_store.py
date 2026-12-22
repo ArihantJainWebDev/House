@@ -78,6 +78,11 @@ DATA: dict[EventKind, dict[str, object]] = {
         "chunks": 2,
         "error_code": "timeout",
     },
+    EventKind.MEMORY_SENSITIVITY: {
+        "category": "credentials",
+        "route": "local",
+        "redacted": True,
+    },
     EventKind.HEALTH_CHANGED: {
         "component": "groq",
         "kind": "provider",

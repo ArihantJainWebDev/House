@@ -40,14 +40,9 @@ from mellow.ports.memory import (
     MemoryStore,
     ResetConfirmation,
 )
+from mellow.memory.types import SensitivityClass
+from mellow.ports.privacy import SensitivityDecision, SensitivityGate
 from mellow.ports.trace import TraceSink
-from mellow.privacy.private_mode import (
-    PrivateMode,
-    PrivateModeAction,
-    PrivateModeBoundary,
-    PrivateModeState,
-    PrivateModeTraceEvent,
-)
 from mellow.shared.clock import Clock
 from mellow.shared.types import Err, Ok, Result
 
@@ -79,14 +74,20 @@ class MemoryService:
         job_id_factory: Callable[[ExchangeId], ExtractionJobId] | None = None,
         private_mode: PrivateMode | None = None,
         trace_sink: TraceSink | None = None,
+        sensitivity_gate: SensitivityGate | None = None,
     ) -> None:
         self._store = store
         self._clock = clock
         self._extractor = extractor
         self._executor = executor
         self._job_id_factory = job_id_factory or _default_job_id
-        self._private_mode = private_mode or PrivateMode(trace_sink)
+        if private_mode is None:
+            from mellow.privacy.private_mode import PrivateMode
+
+            private_mode = PrivateMode(trace_sink)
+        self._private_mode = private_mode
         self._trace_sink = trace_sink
+        self._sensitivity_gate = sensitivity_gate
         self._last_dispatch = ExtractionDispatch(False, False)
 
     @property
@@ -101,6 +102,65 @@ class MemoryService:
 
         return self._private_mode
 
+    @property
+    def sensitivity_gate(self) -> SensitivityGate | None:
+        """Return the injected gate used before memory persistence."""
+
+        return self._sensitivity_gate
+
+    def _emit_sensitivity(self, decision) -> None:
+        if self._trace_sink is None:
+            return
+        # A gate built with its own sink already publishes the safe event.
+        if getattr(self._sensitivity_gate, "trace_sink", None) is not None:
+            return
+        try:
+            from mellow.privacy.sensitivity_gate import SensitivityTraceEvent
+
+            self._trace_sink.emit(
+                SensitivityTraceEvent(
+                    getattr(decision, "category", "") or "unclassified",
+                    "local" if getattr(decision, "route_local", True) else "hosted",
+                    bool(getattr(decision, "redacted", False)),
+                )
+            )
+        except Exception:
+            return
+
+    def _sensitive_failure(self, *values: object) -> MemoryFailure | None:
+        """Apply the Sensitivity Gate to content before any persistence.
+
+        Detected Sensitive Data is rejected with a typed failure and the safe
+        decision metadata is traced.  Uncertainty is fail-closed.
+        """
+        gate = self._sensitivity_gate
+        if gate is None:
+            return None
+        for value in values:
+            if value is None:
+                continue
+            if isinstance(value, (bytes, bytearray, memoryview)):
+                try:
+                    value = bytes(value).decode("utf-8")
+                except UnicodeDecodeError:
+                    # Ciphertext is not plaintext content and is stored as is.
+                    continue
+            if not isinstance(value, str):
+                continue
+            try:
+                decision = gate.assess(value)
+            except Exception:
+                self._emit_sensitivity(
+                    SensitivityDecision(
+                        SensitivityClass.SENSITIVE, True, False, "unclassified"
+                    )
+                )
+                return MemoryFailure(FailureCode.SENSITIVITY)
+            if getattr(decision, "route_local", False) or getattr(decision, "redacted", False):
+                self._emit_sensitivity(decision)
+                return MemoryFailure(FailureCode.SENSITIVITY)
+        return None
+
     def set_private_mode(self, session_id, active: bool) -> PrivateModeState:
         """Set Private Mode for one session without affecting other sessions."""
 
@@ -108,6 +168,12 @@ class MemoryService:
         # An injected controller may not have been constructed with a sink. In
         # that case the service-level sink still receives the transition event.
         if self._trace_sink is not None and self._private_mode.trace_sink is None:
+            from mellow.privacy.private_mode import (
+                PrivateModeAction,
+                PrivateModeBoundary,
+                PrivateModeTraceEvent,
+            )
+
             self._emit_private_mode(
                 PrivateModeTraceEvent(
                     session_id,
@@ -134,6 +200,12 @@ class MemoryService:
     ) -> bool:
         active = self._private_mode.boundary_active(session_id, boundary)
         if active and self._trace_sink is not None and self._private_mode.trace_sink is None:
+            from mellow.privacy.private_mode import (
+                PrivateModeAction,
+                PrivateModeBoundary,
+                PrivateModeTraceEvent,
+            )
+
             action = (
                 PrivateModeAction.REQUEST_BLOCKED
                 if boundary is PrivateModeBoundary.REQUEST
@@ -168,6 +240,12 @@ class MemoryService:
 
         if not isinstance(exchange, Exchange):
             return Err(MemoryFailure(FailureCode.VALIDATION))
+        from mellow.privacy.private_mode import (
+            PrivateModeAction,
+            PrivateModeBoundary,
+            PrivateModeTraceEvent,
+        )
+
         mode_active = self._private_at_boundary(
             exchange.session_id, PrivateModeBoundary.REQUEST
         )
@@ -187,6 +265,11 @@ class MemoryService:
                 )
             self._last_dispatch = ExtractionDispatch(False, False)
             return Ok(exchange.exchange_id)
+
+        failure = self._sensitive_failure(exchange.user_turn, exchange.assistant_turn)
+        if failure is not None:
+            self._last_dispatch = ExtractionDispatch(False, False)
+            return Err(failure)
 
         try:
             stored = self._store.append_exchange(exchange)
@@ -235,6 +318,9 @@ class MemoryService:
 
         if not isinstance(source, MemorySource):
             return Err(MemoryFailure(FailureCode.VALIDATION))
+        failure = self._sensitive_failure(source.provenance_label)
+        if failure is not None:
+            return Err(failure)
         try:
             return self._store.append_source(source)
         except MemoryFailure as error:
@@ -257,6 +343,16 @@ class MemoryService:
             return Err(MemoryFailure(FailureCode.VALIDATION))
         if version is not None and not isinstance(version, MemoryVersion):
             return Err(MemoryFailure(FailureCode.VALIDATION))
+        failure = self._sensitive_failure(
+            record.subject_key,
+            record.record_kind,
+            record.topic_state.topic_key,
+            source.provenance_label if source is not None else None,
+            version.content_digest if version is not None else None,
+            version.encrypted_content if version is not None else None,
+        )
+        if failure is not None:
+            return Err(failure)
         try:
             return self._store.append_record(record, source=source, version=version)
         except MemoryFailure as error:
@@ -271,6 +367,9 @@ class MemoryService:
 
         if not isinstance(record_id, RecordId) or not isinstance(version, MemoryVersion):
             return Err(MemoryFailure(FailureCode.VALIDATION))
+        failure = self._sensitive_failure(version.content_digest, version.encrypted_content)
+        if failure is not None:
+            return Err(failure)
         try:
             return self._store.supersede(record_id, version)
         except MemoryFailure as error:
@@ -335,6 +434,9 @@ class MemoryService:
         """Apply one explicit Owner pause/resume transition atomically."""
         if not isinstance(topic_key, str) or not isinstance(command_id, CommandId):
             return Err(MemoryFailure(FailureCode.VALIDATION))
+        failure = self._sensitive_failure(topic_key, provenance_label)
+        if failure is not None:
+            return Err(failure)
         try:
             normalized = normalize_topic_key(topic_key)
             now = self._clock.now_utc()
@@ -509,6 +611,12 @@ class MemoryService:
 
         if not isinstance(exchange, Exchange):
             return Err(MemoryFailure(FailureCode.VALIDATION))
+        from mellow.privacy.private_mode import (
+            PrivateModeAction,
+            PrivateModeBoundary,
+            PrivateModeTraceEvent,
+        )
+
         mode_active = self._private_at_boundary(
             exchange.session_id, PrivateModeBoundary.EXTRACTION
         )
@@ -523,6 +631,9 @@ class MemoryService:
                     )
                 )
             return Ok(0)
+        failure = self._sensitive_failure(exchange.user_turn, exchange.assistant_turn)
+        if failure is not None:
+            return Err(failure)
         if self._extractor is None:
             return Err(MemoryFailure(FailureCode.EXTRACTION))
         try:
@@ -548,6 +659,8 @@ class MemoryService:
             )
             result = self.append_record(record, source=source)
             if isinstance(result, Err):
+                if result.error.failure_code is FailureCode.SENSITIVITY:
+                    return result
                 return Err(MemoryFailure(FailureCode.EXTRACTION, detail=result.error))
             appended += 1
         return Ok(appended)

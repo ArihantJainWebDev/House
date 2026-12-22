@@ -23,7 +23,7 @@ from mellow.domain.trace.events import EventKind
 from mellow.memory.types import MemoryQuery
 from mellow.ports.chat_model import Completed as ModelCompleted
 from mellow.ports.chat_model import ErrorEvent, Message, TextDelta as ModelTextDelta, ToolCall, ToolCallEvent, ToolSpec as ModelToolSpec
-from mellow.ports.privacy import SensitivityGate
+from mellow.ports.privacy import SensitivityDecision, SensitivityGate
 from mellow.ports.retrieval import RetrievalService
 from mellow.profile.projector import SafeProfileSummary
 from mellow.ports.tool import ToolContext, ToolResult
@@ -156,6 +156,88 @@ class ReasoningLoop:
             # Trace failures are deliberately non-fatal to the request.
             trace.emit(kind, data)  # type: ignore[arg-type]
 
+    def _emit_sensitivity(self, trace: RequestTrace | None, decision: SensitivityDecision) -> None:
+        """Trace the decision shape only: category, route, redaction state."""
+        if trace is not None:
+            self._emit(trace, EventKind.MEMORY_SENSITIVITY, {
+                "category": decision.category or "unclassified",
+                "route": "local" if decision.route_local else "hosted",
+                "redacted": bool(decision.redacted),
+            })
+
+    def _gate_text(self, trace: RequestTrace | None, content: str) -> tuple[str, bool]:
+        """Return ``(safe_content, ok)`` for one text field.
+
+        Sensitive content is replaced by the gate's typed redaction when one is
+        available.  When redaction is unavailable or changes nothing, the
+        result is not safe and the caller must fail closed.  A gate failure is
+        also fail-closed: uncertainty never reaches a provider optimistically.
+        """
+        gate = self._sensitivity_gate
+        if gate is None:
+            return content, True
+        try:
+            decision = gate.assess(content)
+            if not (decision.route_local or decision.redacted):
+                return content, True
+            self._emit_sensitivity(trace, decision)
+            if not decision.redacted:
+                return content, False
+            redacted = gate.redact(content)
+        except Exception:
+            self._emit(trace, EventKind.MEMORY_SENSITIVITY, {
+                "category": "unclassified", "route": "local", "redacted": False,
+            })
+            return content, False
+        if not isinstance(redacted, str) or redacted == content:
+            return content, False
+        return redacted, True
+
+    def _gate_message(self, trace: RequestTrace | None, message: Message) -> tuple[Message, bool]:
+        content, ok = self._gate_text(trace, message.content)
+        if not ok:
+            return message, False
+        if not message.tool_calls:
+            return (message if content == message.content else replace(message, content=content)), True
+        gated_calls: list[ToolCall] = []
+        for call in message.tool_calls:
+            arguments, call_ok = self._gate_text(trace, call.arguments)
+            if not call_ok:
+                return message, False
+            gated_calls.append(call if arguments == call.arguments else replace(call, arguments=arguments))
+        if content == message.content and gated_calls == list(message.tool_calls):
+            return message, True
+        return replace(message, content=content, tool_calls=tuple(gated_calls)), True
+
+    def _gate_request(self, trace: RequestTrace | None, request: Any) -> tuple[Any, bool]:
+        """Gate every message before it can reach the provider."""
+        if self._sensitivity_gate is None:
+            return request, True
+        messages: list[Message] = []
+        changed = False
+        for message in request.messages:
+            gated, ok = self._gate_message(trace, message)
+            if not ok:
+                return request, False
+            if gated is not message:
+                changed = True
+            messages.append(gated)
+        return (replace(request, messages=tuple(messages)) if changed else request), True
+
+    def _trace_arguments(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Redact tool arguments before they enter the Trace Stream."""
+        gate = self._sensitivity_gate
+        redactor = getattr(gate, "redact_value", None) if gate is not None else None
+        if not callable(redactor):
+            return arguments
+        try:
+            redacted = redactor(arguments)
+        except Exception:
+            return {}
+        if hasattr(redacted, "items"):
+            return {key: value for key, value in redacted.items()}  # type: ignore[union-attr]
+        return {}
+
     @staticmethod
     def _with_trace(event: ReasoningEvent, trace_id: str | None) -> ReasoningEvent:
         return event if trace_id is None else replace(event, trace_id=trace_id)
@@ -221,8 +303,12 @@ class ReasoningLoop:
                 yield Failed(code, safe_message="The request context is unavailable.")
                 return
             if self._sensitivity_gate is not None:
-                decision = self._sensitivity_gate.assess(current.content)
-                if decision.route_local or decision.redacted:
+                # Gate the request before it is assembled or sent anywhere.
+                # Redactable content continues as a redacted representation
+                # (requirement 5.2); content whose redaction cannot be trusted
+                # fails closed to local handling (requirement 5.1).
+                current, allowed = self._gate_message(trace, current)
+                if not allowed:
                     self._emit(trace, EventKind.REPLY_INCOMPLETE, {
                         "reason": "sensitivity", "chars": 0, "chunks": 0,
                         "error_code": "sensitivity_local_required",
@@ -270,6 +356,18 @@ class ReasoningLoop:
             finish_reason = "stop"
             upstream = None
             try:
+                # The gate runs immediately before every provider call, so
+                # assembled context, profile/memory summaries, prior turns and
+                # Tool results cannot reach a model unredacted.
+                request, allowed = self._gate_request(trace, request)
+                if not allowed:
+                    self._emit(trace, EventKind.REPLY_INCOMPLETE, {
+                        "reason": "sensitivity",
+                        "chars": len("".join(total_text)), "chunks": chunks,
+                        "error_code": "sensitivity_local_required",
+                    })
+                    yield Failed("sensitivity_local_required", safe_message="This request requires local handling.")
+                    return
                 upstream = self._provider.stream(request)
                 async for event in upstream:
                     if isinstance(event, ModelTextDelta):
@@ -327,14 +425,28 @@ class ReasoningLoop:
                         if not isinstance(args, dict):
                             result = ToolResult.invalid_arguments()
                         else:
-                            self._emit(trace, EventKind.TOOL_INVOKED, {"tool": call.name, "arguments": args, "call_id": call.call_id})
+                            self._emit(trace, EventKind.TOOL_INVOKED, {"tool": call.name, "arguments": self._trace_arguments(args), "call_id": call.call_id})
                             result = await self._registry.invoke(call.name, args, ToolContext(req_id, trace_id))
                 self._emit(trace, EventKind.TOOL_RESULT, {
                     "tool": call.name, "call_id": call.call_id, "status": result.status.value,
                     "duration_ms": result.duration_ms, "error_code": result.error_code,
                 })
                 yield ToolFinished(call.name, call.call_id, result.status.value, result.error_code, result.duration_ms)
-                turns.append(Message("tool", _safe_tool_message(result), tool_call_id=call.call_id, name=call.name))
+                tool_message = _safe_tool_message(result)
+                # A Tool result or Screen Observation containing Sensitive
+                # Data must not reach the next hosted round-trip.  It is
+                # redacted before it can re-enter the context, and content
+                # whose redaction cannot be trusted fails closed (requirement 5.1).
+                tool_message, allowed = self._gate_text(trace, tool_message)
+                if not allowed:
+                    self._emit(trace, EventKind.REPLY_INCOMPLETE, {
+                        "reason": "sensitivity",
+                        "chars": len("".join(total_text)), "chunks": chunks,
+                        "error_code": "sensitivity_local_required",
+                    })
+                    yield Failed("sensitivity_local_required", safe_message="This request requires local handling.")
+                    return
+                turns.append(Message("tool", tool_message, tool_call_id=call.call_id, name=call.name))
 
             if force_final and rounds > self._max_tool_rounds:
                 self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": len("".join(total_text)), "chunks": chunks, "error_code": "tool_round_limit"})

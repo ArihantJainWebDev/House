@@ -33,6 +33,11 @@ from mellow.domain.trace.redaction import Redactor
 from mellow.features.capability_status import register as register_capability_status
 from mellow.features.screen_stub import register as register_screen_stub
 from mellow.interfaces.api.app import create_app as create_api_app
+from mellow.memory.service import MemoryService
+from mellow.privacy.sensitivity_gate import (
+    ConfiguredSensitivityGate,
+    SensitivityCategoryError,
+)
 from mellow.profile.projector import ProfileProjector
 from mellow.retrieval import MemoryRetrievalService
 from mellow.ports.chat_model import ModelRef, ModelTask
@@ -67,6 +72,7 @@ class CoreApplication:
     trace_emitter: TraceEmitter
     provider: Any
     sessions: dict[str, ConversationState]
+    memory_service: Any = None
 
     def close(self) -> None:
         self.sessions.clear()
@@ -147,6 +153,20 @@ def build_core(
         "openrouter": settings.openrouter_api_key,
         "nvidia": settings.nvidia_api_key,
     }
+    try:
+        sensitivity_gate = ConfiguredSensitivityGate(
+            settings.sensitivity_categories,
+            configured_secrets=tuple(
+                secret.reveal() for secret in keys.values() if secret is not None
+            ),
+        )
+    except SensitivityCategoryError:
+        return Err(
+            ConfigurationError(
+                "sensitivity categories are invalid",
+                code="sensitivity_categories_invalid",
+            )
+        )
     provider_checks: list[HealthCheck] = []
     for provider in sorted({ref.provider for ref in chat_chain}):
         available = provider_mode == "scripted" or (
@@ -188,6 +208,10 @@ def build_core(
         trace_emitter=emitter,
         retrieval_service=retrieval,
         profile_provider=profile_projector.safe_summaries,
+        sensitivity_gate=sensitivity_gate,
+    )
+    memory_service = MemoryService(
+        memory.value, now, sensitivity_gate=sensitivity_gate
     )
     sessions: dict[str, ConversationState] = {}
     query = QueryContext(registry, built_manifest.value, health)
@@ -200,7 +224,7 @@ def build_core(
         token,
         session_states=sessions,
     )
-    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, memory.value, bus, emitter, provider, sessions))
+    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, memory.value, bus, emitter, provider, sessions, memory_service))
 
 
 @dataclass(slots=True)

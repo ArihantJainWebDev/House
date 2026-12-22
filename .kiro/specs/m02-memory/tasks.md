@@ -167,25 +167,25 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
   - _Depends on:_ 5.5
   - _Requirements:_ 4.1, 4.2, 4.3, 4.4, 4.5, 7.1, 7.2
 
-- [-] 5.7 **CP4 checkpoint.** Run retrieval tests and the recorded 1k/100k/1M benchmark suite, confirm O2 and O3 decision records name the selected index and embedder, write `docs/evidence/m02-cp4-retrieval-scale.md`, commit `checkpoint(m02): qualify retrieval at scale`, and push.
+- [ ] 5.7 **CP4 checkpoint.** Run retrieval tests and the recorded 1k/100k/1M benchmark suite, confirm O2 and O3 decision records name the selected index and embedder, write `docs/evidence/m02-cp4-retrieval-scale.md`, commit `checkpoint(m02): qualify retrieval at scale`, and push.
   - _Depends on:_ 5.6
   - _Requirements:_ 4.1, 4.2, 4.3, 4.4, 4.5
 
 ### 6. Sensitivity Gate and secret locality (CP5)
 
-- [ ] 6.1 Implement the `SensitivityGate` with configured credential and private-identifier detectors, Owner-defined categories, typed redactions, local-route decisions, and uncertainty-safe behavior. Run it before Hosted Model calls and before memory persistence for requests, context, Tool results, and Screen Observations.
+- [x] 6.1 Implement the `SensitivityGate` with configured credential and private-identifier detectors, Owner-defined categories, typed redactions, local-route decisions, and uncertainty-safe behavior. Run it before Hosted Model calls and before memory persistence for requests, context, Tool results, and Screen Observations.
   - _Depends on:_ 1.3, 1.4, 2.3, 5.1
   - _Requirements:_ 5.1, 5.2, 5.5
 
-- [ ] 6.2 Integrate sensitivity decisions with the Provider Layer, Memory Store, Trace Stream, exports, backups, and logs. Ensure traces contain category, route, and redaction state only; ensure local processing or redaction is selected instead of optimistic Hosted Model delivery.
+- [x] 6.2 Integrate sensitivity decisions with the Provider Layer, Memory Store, Trace Stream, exports, backups, and logs. Ensure traces contain category, route, and redaction state only; ensure local processing or redaction is selected instead of optimistic Hosted Model delivery.
   - _Depends on:_ 6.1, 3.3, 2.2
   - _Requirements:_ 5.1, 5.2, 5.3, 5.4, 5.5
 
-- [ ] 6.3 Write secret-locality unit, integration, and security tests using planted fictional secrets across hosted requests, local routes, persistence, traces, exports, backups, logs, Tool results, and Screen Observations. Confirm owner-added categories receive the same protection and that uncertainty fails closed.
+- [x] 6.3 Write secret-locality unit, integration, and security tests using planted fictional secrets across hosted requests, local routes, persistence, traces, exports, backups, logs, Tool results, and Screen Observations. Confirm owner-added categories receive the same protection and that uncertainty fails closed.
   - _Depends on:_ 6.2
   - _Requirements:_ 5.1, 5.2, 5.3, 5.4, 5.5
 
-- [ ] 6.4 **CP5 checkpoint.** Run the secret-locality suite and inspect safe trace events and typed errors, write `docs/evidence/m02-cp5-sensitivity.md`, commit `checkpoint(m02): enforce secret locality`, and push.
+- [x] 6.4 **CP5 checkpoint.** Run the secret-locality suite and inspect safe trace events and typed errors, write `docs/evidence/m02-cp5-sensitivity.md`, commit `checkpoint(m02): enforce secret locality`, and push.
   - _Depends on:_ 6.3
   - _Requirements:_ 5.1, 5.2, 5.3, 5.4, 5.5
 

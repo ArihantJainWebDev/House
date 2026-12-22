@@ -76,6 +76,11 @@ VALID: dict[EventKind, dict[str, object]] = {
         "chunks": 2,
         "error_code": "timeout",
     },
+    EventKind.MEMORY_SENSITIVITY: {
+        "category": "credentials",
+        "route": "local",
+        "redacted": True,
+    },
     EventKind.HEALTH_CHANGED: {
         "component": "groq",
         "kind": "provider",
@@ -117,7 +122,7 @@ def bad_values(spec: FieldSpec) -> list[object]:
 # --- valid examples ---------------------------------------------------------
 
 
-def test_event_kinds_are_exactly_the_nine_specified() -> None:
+def test_event_kinds_are_exactly_the_specified_set() -> None:
     assert [k.value for k in EventKind] == [
         "input.received",
         "context.assembled",
@@ -127,6 +132,7 @@ def test_event_kinds_are_exactly_the_nine_specified() -> None:
         "reply.delta",
         "reply.completed",
         "reply.incomplete",
+        "memory.sensitivity_decision",
         "health.changed",
     ]
     assert set(EVENT_SCHEMAS) == set(EventKind) == set(VALID)
