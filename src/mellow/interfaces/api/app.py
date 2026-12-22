@@ -24,6 +24,9 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from mellow.application.session import ConversationState
+from mellow.memory.errors import FailureCode, MemoryFailure
+from mellow.memory.types import CommandId, MemoryQuery
+from mellow.ports.memory import ForgetSelector, ResetConfirmation
 from mellow.shared.errors import ConfigurationError, MellowError, ValidationError
 from mellow.shared.types import Err, Ok, Result
 
@@ -231,6 +234,11 @@ def create_app(
     *,
     max_body_bytes: int = MAX_BODY_BYTES,
     session_states: dict[str, ConversationState] | None = None,
+    memory_service: Any = None,
+    quota_accountant: Any = None,
+    backup_service: Any = None,
+    profile_projector: Any = None,
+    provider: Any = None,
 ) -> Starlette:
     """Build an app from injected Core Service dependencies; performs no I/O."""
     if not isinstance(expected_token, str) or not expected_token:
@@ -348,6 +356,289 @@ def create_app(
         if not _auth_value(websocket.headers, expected_token):
             await websocket.close(code=4401)
             return
+
+    # --- Memory control endpoints ---
+
+    async def memory_inspect(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if memory_service is None:
+            return _safe_error("not_configured", "Memory service not configured.", 503)
+        try:
+            body = await request.body()
+            if len(body) > max_body_bytes:
+                return _safe_error("body_too_large", "Request is too large.", 400)
+            payload = json.loads(body) if body else {}
+            from mellow.memory.types import MemoryQuery
+            from mellow.ports.memory import ForgetSelector
+            query = MemoryQuery(
+                subject_key=payload.get("subject_key"),
+                source_id=payload.get("source_id"),
+                version_id=payload.get("version_id"),
+                limit=payload.get("limit", 20),
+                include_forgotten=payload.get("include_forgotten", True),
+                direct_question=payload.get("direct_question", True),
+            )
+            result = memory_service.inspect(query)
+            if isinstance(result, Err):
+                return _safe_error(result.error.failure_code.value, "Inspection failed.", 500)
+            inspections = []
+            for inspection in result.value:
+                hit = inspection.hit
+                source = inspection.source
+                versions = inspection.versions
+                inspections.append({
+                    "hit": {
+                        "record_id": str(hit.record_id),
+                        "version_id": str(hit.version_id),
+                        "source_id": str(hit.source_id),
+                        "subject_key": hit.subject_key,
+                        "record_kind": hit.record_kind,
+                        "relevance_score": hit.relevance_score,
+                        "created_at": hit.created_at.isoformat(),
+                        "safe_summary": hit.safe_summary,
+                    },
+                    "source": {
+                        "source_id": str(source.source_id),
+                        "source_kind": source.source_kind.value,
+                        "provenance_label": source.provenance_label,
+                        "created_at": source.created_at.isoformat(),
+                    },
+                    "versions": [
+                        {
+                            "version_id": str(v.version_id),
+                            "record_id": str(v.record_id),
+                            "content_digest": v.content_digest,
+                            "supersedes_id": str(v.supersedes_id) if v.supersedes_id else None,
+                            "source_id": str(v.source_id),
+                            "author": v.author.value,
+                            "created_at": v.created_at.isoformat(),
+                        }
+                        for v in versions
+                    ],
+                })
+            return JSONResponse({"inspections": inspections, "count": len(inspections)})
+        except MemoryFailure as e:
+            return _safe_error(e.failure_code.value, "Inspection failed.", 500)
+        except Exception:
+            return _safe_error("internal_error", "The request could not be completed.", 500)
+
+    async def memory_forget(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if memory_service is None:
+            return _safe_error("not_configured", "Memory service not configured.", 503)
+        try:
+            body = await request.body()
+            if len(body) > max_body_bytes:
+                return _safe_error("body_too_large", "Request is too large.", 400)
+            payload = json.loads(body) if body else {}
+            from mellow.ports.memory import ForgetSelector
+            selector = ForgetSelector(
+                subject_key=payload.get("subject_key"),
+                source_id=payload.get("source_id"),
+                record_id=payload.get("record_id"),
+                version_id=payload.get("version_id"),
+            )
+            result = memory_service.forget(selector)
+            if isinstance(result, Err):
+                return _safe_error(result.error.failure_code.value, "Forget failed.", 500)
+            return JSONResponse({"forgotten": True})
+        except MemoryFailure as e:
+            return _safe_error(e.failure_code.value, "Forget failed.", 500)
+        except Exception:
+            return _safe_error("internal_error", "The request could not be completed.", 500)
+
+    async def memory_export(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if memory_service is None:
+            return _safe_error("not_configured", "Memory service not configured.", 503)
+        try:
+            body = await request.body()
+            if len(body) > max_body_bytes:
+                return _safe_error("body_too_large", "Request is too large.", 400)
+            payload = json.loads(body) if body else {}
+            destination_str = payload.get("destination")
+            if not isinstance(destination_str, str):
+                return _safe_error("validation", "Destination path required.", 400)
+            from pathlib import Path
+            destination = Path(destination_str)
+            result = memory_service.export(destination)
+            if isinstance(result, Err):
+                return _safe_error(result.error.failure_code.value, "Export failed.", 500)
+            manifest = result.value
+            return JSONResponse({
+                "destination": str(manifest.destination),
+                "record_count": manifest.record_count,
+                "content_digest": manifest.content_digest,
+            })
+        except MemoryFailure as e:
+            return _safe_error(e.failure_code.value, "Export failed.", 500)
+        except Exception:
+            return _safe_error("internal_error", "The request could not be completed.", 500)
+
+    async def memory_reset(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if memory_service is None:
+            return _safe_error("not_configured", "Memory service not configured.", 503)
+        try:
+            body = await request.body()
+            if len(body) > max_body_bytes:
+                return _safe_error("body_too_large", "Request is too large.", 400)
+            payload = json.loads(body) if body else {}
+            from mellow.ports.memory import ResetConfirmation
+            confirmation = ResetConfirmation(
+                confirmed=payload.get("confirmed", False),
+                store_reference=payload.get("store_reference", ""),
+            )
+            result = memory_service.reset(confirmation)
+            if isinstance(result, Err):
+                return _safe_error(result.error.failure_code.value, "Reset failed.", 500)
+            return JSONResponse({"reset": True})
+        except MemoryFailure as e:
+            return _safe_error(e.failure_code.value, "Reset failed.", 500)
+        except Exception:
+            return _safe_error("internal_error", "The request could not be completed.", 500)
+
+    async def private_mode(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if memory_service is None:
+            return _safe_error("not_configured", "Memory service not configured.", 503)
+        try:
+            body = await request.body()
+            if len(body) > max_body_bytes:
+                return _safe_error("body_too_large", "Request is too large.", 400)
+            payload = json.loads(body) if body else {}
+            session_id = payload.get("session_id")
+            active = payload.get("active")
+            if not isinstance(session_id, str):
+                return _safe_error("validation", "session_id required.", 400)
+            if active is True:
+                state = memory_service.enable_private_mode(session_id)
+            elif active is False:
+                state = memory_service.disable_private_mode(session_id)
+            else:
+                state = memory_service.is_private_mode(session_id)
+                return JSONResponse({"session_id": session_id, "active": state})
+            return JSONResponse({"session_id": session_id, "active": state.is_active})
+        except MemoryFailure as e:
+            return _safe_error(e.failure_code.value, "Private mode operation failed.", 500)
+        except Exception:
+            return _safe_error("internal_error", "The request could not be completed.", 500)
+
+    async def memory_profile(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if profile_projector is None:
+            return _safe_error("not_configured", "Profile projector not configured.", 503)
+        try:
+            summaries = tuple(profile_projector.safe_summaries())
+            return JSONResponse({
+                "profile": [
+                    {
+                        "field_name": s.field_name,
+                        "summary": s.summary,
+                        "supporting_record_ids": [str(r) for r in s.supporting_record_ids],
+                    }
+                    for s in summaries
+                ]
+            })
+        except Exception:
+            return _safe_error("internal_error", "The request could not be completed.", 500)
+
+    async def memory_topic(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if memory_service is None:
+            return _safe_error("not_configured", "Memory service not configured.", 503)
+        try:
+            body = await request.body()
+            if len(body) > max_body_bytes:
+                return _safe_error("body_too_large", "Request is too large.", 400)
+            payload = json.loads(body) if body else {}
+            topic_key = payload.get("topic_key")
+            command_id_str = payload.get("command_id")
+            action = payload.get("action")
+            provenance = payload.get("provenance_label", "owner topic action")
+            if not isinstance(topic_key, str) or not isinstance(command_id_str, str) or action not in {"pause", "resume", "status"}:
+                return _safe_error("validation", "topic_key, command_id, and action (pause|resume|status) required.", 400)
+            from mellow.memory.types import CommandId
+            command_id = CommandId(command_id_str)
+            if action == "pause":
+                result = memory_service.pause_topic(topic_key, CommandId(command_id_str), provenance_label=provenance)
+            elif action == "resume":
+                result = memory_service.resume_topic(topic_key, CommandId(command_id_str), provenance_label=provenance)
+            else:  # status
+                result = memory_service.topic_state(topic_key)
+            if isinstance(result, Err):
+                return _safe_error(result.error.failure_code.value, "Topic operation failed.", 500)
+            if action == "status":
+                state = result.value
+                return JSONResponse({
+                    "topic_key": state.topic_key if state else topic_key,
+                    "paused": state.paused if state else False,
+                })
+            return JSONResponse({"topic_key": topic_key, "action": action})
+        except MemoryFailure as e:
+            return _safe_error(e.failure_code.value, "Topic operation failed.", 500)
+        except Exception:
+            return _safe_error("internal_error", "The request could not be completed.", 500)
+
+    async def backup_status(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if backup_service is None:
+            return JSONResponse({"status": "not_configured"})
+        manifest = backup_service.last_manifest
+        if manifest is None:
+            return JSONResponse({"status": "no_backup_yet"})
+        return JSONResponse({
+            "backup_id": str(manifest.backup_id),
+            "schema_version": manifest.schema_version,
+            "encrypted_payload_digest": manifest.encrypted_payload_digest,
+            "plaintext_digest": manifest.plaintext_digest,
+            "record_count": manifest.record_count,
+            "created_at": manifest.created_at.isoformat(),
+            "verification": manifest.verification.value,
+            "key_reference": manifest.key_reference,
+        })
+
+    async def quota_status(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if quota_accountant is None:
+            return JSONResponse({"status": "not_configured"})
+        accountant = quota_accountant
+        providers = {}
+        for provider_name in ["groq", "openrouter", "nvidia", "local"]:
+            ledger = accountant.ledger(provider_name)
+            limits = accountant.limits_for(provider_name)
+            providers[provider_name] = {
+                "request_count": ledger.request_count if ledger else 0,
+                "input_tokens": ledger.input_tokens if ledger else 0,
+                "output_tokens": ledger.output_tokens if ledger else 0,
+                "request_limit": limits.request_limit if limits else None,
+                "input_token_limit": limits.input_token_limit if limits else None,
+                "output_token_limit": limits.output_token_limit if limits else None,
+                "near_limit": accountant.near_limit(provider_name),
+                "updated_at": ledger.updated_at.isoformat() if ledger else None,
+            }
+        return JSONResponse({"providers": providers})
+
+    async def reduced_capability_status(request: Request) -> JSONResponse:
+        if not await authorized(request):
+            return _safe_error("unauthorized", "Authentication required.", 401)
+        if provider is None:
+            return JSONResponse({"reduced_capability": False})
+        return JSONResponse({"reduced_capability": provider.last_route_reduced})
+
+    async def live(websocket: WebSocket) -> None:
+        if not _auth_value(websocket.headers, expected_token):
+            await websocket.close(code=4401)
+            return
         await websocket.accept()
         subscription = trace_bus.subscribe()
         try:
@@ -376,6 +667,16 @@ def create_app(
             Route("/manifest", manifest, methods=["GET"]),
             Route("/traces/{trace_id}", replay, methods=["GET"]),
             Route("/chat", chat, methods=["POST"]),
+            Route("/memory/inspect", memory_inspect, methods=["POST"]),
+            Route("/memory/forget", memory_forget, methods=["POST"]),
+            Route("/memory/export", memory_export, methods=["POST"]),
+            Route("/memory/reset", memory_reset, methods=["POST"]),
+            Route("/memory/private-mode", private_mode, methods=["POST"]),
+            Route("/memory/profile", memory_profile, methods=["GET"]),
+            Route("/memory/topic", memory_topic, methods=["POST"]),
+            Route("/backup/status", backup_status, methods=["GET"]),
+            Route("/quota/status", quota_status, methods=["GET"]),
+            Route("/capability/reduced", reduced_capability_status, methods=["GET"]),
             WebSocketRoute("/traces/live", live),
         ]
     )

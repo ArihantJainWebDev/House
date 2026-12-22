@@ -235,7 +235,7 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
   - _Depends on:_ 3.5, 4.4, 7.3, 8.4
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 3.2, 6.3, 7.1, 7.3, 8.1, 8.4
 
-- [ ] 9.2 Extend the loopback Core API with authenticated memory-control endpoints and status endpoints for records, sources, versions, profile, topic state, privacy, backup, quota, and provider routing. Preserve the single Reasoning Loop for conversational requests and redact response payloads according to sensitivity rules.
+- [x] 9.2 Extend the loopback Core API with authenticated memory-control endpoints and status endpoints for records, sources, versions, profile, topic state, privacy, backup, quota, and provider routing. Preserve the single Reasoning Loop for conversational requests and redact response payloads according to sensitivity rules.
   - _Depends on:_ 9.1, 6.2, 8.1
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 5.3, 6.3, 7.1, 7.3, 8.1, 8.4
 
