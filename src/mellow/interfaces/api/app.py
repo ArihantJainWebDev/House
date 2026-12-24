@@ -442,10 +442,13 @@ def create_app(
             )
             result = memory_service.forget(selector)
             if isinstance(result, Err):
-                return _safe_error(result.error.failure_code.value, "Forget failed.", 500)
+                code = result.error.failure_code.value
+                status = 400 if code == "memory_validation" else 500
+                return _safe_error(code, "Forget failed.", status)
             return JSONResponse({"forgotten": True})
-        except MemoryFailure as e:
-            return _safe_error(e.failure_code.value, "Forget failed.", 500)
+        except (MemoryFailure, ValueError) as e:
+            code = e.failure_code.value if isinstance(e, MemoryFailure) else "validation"
+            return _safe_error(code, "Forget failed.", 400)
         except Exception:
             return _safe_error("internal_error", "The request could not be completed.", 500)
 
@@ -466,7 +469,9 @@ def create_app(
             destination = Path(destination_str)
             result = memory_service.export(destination)
             if isinstance(result, Err):
-                return _safe_error(result.error.failure_code.value, "Export failed.", 500)
+                code = result.error.failure_code.value
+                status = 409 if code == "memory_conflict" else 400 if code == "memory_validation" else 500
+                return _safe_error(code, "Export failed.", status)
             manifest = result.value
             return JSONResponse({
                 "destination": str(manifest.destination),
@@ -474,7 +479,7 @@ def create_app(
                 "content_digest": manifest.content_digest,
             })
         except MemoryFailure as e:
-            return _safe_error(e.failure_code.value, "Export failed.", 500)
+            return _safe_error(e.failure_code.value, "Export failed.", 400)
         except Exception:
             return _safe_error("internal_error", "The request could not be completed.", 500)
 
@@ -495,10 +500,13 @@ def create_app(
             )
             result = memory_service.reset(confirmation)
             if isinstance(result, Err):
-                return _safe_error(result.error.failure_code.value, "Reset failed.", 500)
+                code = result.error.failure_code.value
+                status = 400 if code in {"memory_validation", "memory_conflict"} else 500
+                return _safe_error(code, "Reset failed.", status)
             return JSONResponse({"reset": True})
-        except MemoryFailure as e:
-            return _safe_error(e.failure_code.value, "Reset failed.", 500)
+        except (MemoryFailure, ValueError) as e:
+            code = e.failure_code.value if isinstance(e, MemoryFailure) else "validation"
+            return _safe_error(code, "Reset failed.", 400)
         except Exception:
             return _safe_error("internal_error", "The request could not be completed.", 500)
 
@@ -512,20 +520,23 @@ def create_app(
             if len(body) > max_body_bytes:
                 return _safe_error("body_too_large", "Request is too large.", 400)
             payload = json.loads(body) if body else {}
+            from mellow.memory.types import SessionId
             session_id = payload.get("session_id")
             active = payload.get("active")
-            if not isinstance(session_id, str):
+            if not isinstance(session_id, str) or not session_id:
                 return _safe_error("validation", "session_id required.", 400)
+            typed_session = SessionId(session_id)
             if active is True:
-                state = memory_service.enable_private_mode(session_id)
+                state = memory_service.enable_private_mode(typed_session)
             elif active is False:
-                state = memory_service.disable_private_mode(session_id)
+                state = memory_service.disable_private_mode(typed_session)
             else:
-                state = memory_service.is_private_mode(session_id)
-                return JSONResponse({"session_id": session_id, "active": state})
-            return JSONResponse({"session_id": session_id, "active": state.is_active})
-        except MemoryFailure as e:
-            return _safe_error(e.failure_code.value, "Private mode operation failed.", 500)
+                is_active = memory_service.is_private_mode(typed_session)
+                return JSONResponse({"session_id": session_id, "active": is_active})
+            return JSONResponse({"session_id": session_id, "active": state.active})
+        except (MemoryFailure, ValueError) as e:
+            code = e.failure_code.value if isinstance(e, MemoryFailure) else "validation"
+            return _safe_error(code, "Private mode operation failed.", 400)
         except Exception:
             return _safe_error("internal_error", "The request could not be completed.", 500)
 

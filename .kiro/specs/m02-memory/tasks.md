@@ -167,7 +167,7 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
   - _Depends on:_ 5.5
   - _Requirements:_ 4.1, 4.2, 4.3, 4.4, 4.5, 7.1, 7.2
 
-- [ ] 5.7 **CP4 checkpoint.** Run retrieval tests and the recorded 1k/100k/1M benchmark suite, confirm O2 and O3 decision records name the selected index and embedder, write `docs/evidence/m02-cp4-retrieval-scale.md`, commit `checkpoint(m02): qualify retrieval at scale`, and push.
+- [x] 5.7 **CP4 checkpoint.** Run retrieval tests and the recorded 1k/100k/1M benchmark suite, confirm O2 and O3 decision records name the selected index and embedder, write `docs/evidence/m02-cp4-retrieval-scale.md`, commit `checkpoint(m02): qualify retrieval at scale`, and push.
   - _Depends on:_ 5.6
   - _Requirements:_ 4.1, 4.2, 4.3, 4.4, 4.5
 
@@ -239,15 +239,15 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
   - _Depends on:_ 9.1, 6.2, 8.1
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 5.3, 6.3, 7.1, 7.3, 8.1, 8.4
 
-- [ ] 9.3 Extend the Chat CLI and add a memory-control CLI rendering commands for inspect, forget, export, reset, private mode, profile, pause/resume, backup, quota, and offline status. Keep rendering and confirmation prompts in the interface layer; do not duplicate business logic.
+- [x] 9.3 Extend the Chat CLI and add a memory-control CLI rendering commands for inspect, forget, export, reset, private mode, profile, pause/resume, backup, quota, and offline status. Keep rendering and confirmation prompts in the interface layer; do not duplicate business logic.
   - _Depends on:_ 9.2
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 3.2, 6.3, 7.1, 7.3, 8.4
 
-- [ ] 9.4 Write API, tool, and CLI integration tests for authentication, confirmation-required reset, export collision, safe inspection, forget behavior, private-mode transitions, topic controls, profile citations, backup status, quota status, and reduced-capability output.
+- [x] 9.4 Write API, tool, and CLI integration tests for authentication, confirmation-required reset, export collision, safe inspection, forget behavior, private-mode transitions, topic controls, profile citations, backup status, quota status, and reduced-capability output.
   - _Depends on:_ 9.3
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 3.2, 6.3, 7.1, 7.3, 8.1, 8.4
 
-- [ ] 9.5 **CP8 checkpoint.** Run the API and CLI integration suite against a fresh local store, verify every memory control has a state-backed result, write `docs/evidence/m02-cp8-controls-api.md`, commit `checkpoint(m02): expose memory controls and status`, and push.
+- [x] 9.5 **CP8 checkpoint.** Run the API and CLI integration suite against a fresh local store, verify every memory control has a state-backed result, write `docs/evidence/m02-cp8-controls-api.md`, commit `checkpoint(m02): expose memory controls and status`, and push.
   - _Depends on:_ 9.4
   - _Requirements:_ 2.1, 2.2, 2.4, 2.5, 2.6, 6.3, 7.1, 7.3, 8.4
 

@@ -190,7 +190,12 @@ def build_core(
     built_manifest = build_manifest(registry, health, now.now_utc())
     if isinstance(built_manifest, Err):
         return Err(built_manifest.error)
-    store = SqliteTraceStore.open(store_path, now)
+
+    # Use separate database files for trace store and memory store to avoid
+    # schema version conflicts. Trace store only knows v1 migrations; memory store
+    # applies v2. Sharing one file causes trace_schema_too_new on subsequent opens.
+    trace_store_path = store_path.with_stem(f"{store_path.stem}.trace")
+    store = SqliteTraceStore.open(trace_store_path, now)
     if isinstance(store, Err):
         return Err(store.error)
     memory = SqliteMemoryStore.open(store_path, now)
@@ -284,6 +289,11 @@ def build_core(
         bus,
         token,
         session_states=sessions,
+        memory_service=memory_service,
+        quota_accountant=quota_accountant,
+        backup_service=backup_service,
+        profile_projector=profile_projector,
+        provider=provider,
     )
     return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, memory.value, bus, emitter, provider, sessions, memory_service, backup_service))
 

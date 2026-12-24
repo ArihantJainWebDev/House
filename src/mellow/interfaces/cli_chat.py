@@ -59,6 +59,65 @@ class HttpChatClient:
         response.raise_for_status()
         return response.json()
 
+    # Memory control API methods
+    async def memory_inspect(self, payload: Mapping[str, Any]) -> Mapping[str, Any]:
+        response = await self._client.post("memory/inspect", json=payload)
+        response.raise_for_status()
+        return response.json()
+
+    async def memory_forget(self, payload: Mapping[str, Any]) -> Mapping[str, Any]:
+        response = await self._client.post("memory/forget", json=payload)
+        response.raise_for_status()
+        return response.json()
+
+    async def memory_export(self, destination: str) -> Mapping[str, Any]:
+        response = await self._client.post("memory/export", json={"destination": destination})
+        response.raise_for_status()
+        return response.json()
+
+    async def memory_reset(self, confirmed: bool, store_reference: str) -> Mapping[str, Any]:
+        response = await self._client.post("memory/reset", json={"confirmed": confirmed, "store_reference": store_reference})
+        response.raise_for_status()
+        return response.json()
+
+    async def private_mode(self, session_id: str, active: bool | None) -> Mapping[str, Any]:
+        payload: Mapping[str, Any] = {"session_id": session_id}
+        if active is not None:
+            payload["active"] = active
+        response = await self._client.post("memory/private-mode", json=payload)
+        response.raise_for_status()
+        return response.json()
+
+    async def memory_profile(self) -> Mapping[str, Any]:
+        response = await self._client.get("memory/profile")
+        response.raise_for_status()
+        return response.json()
+
+    async def memory_topic(self, topic_key: str, command_id: str, action: str, provenance_label: str = "owner topic action") -> Mapping[str, Any]:
+        response = await self._client.post("memory/topic", json={
+            "topic_key": topic_key,
+            "command_id": command_id,
+            "action": action,
+            "provenance_label": provenance_label,
+        })
+        response.raise_for_status()
+        return response.json()
+
+    async def backup_status(self) -> Mapping[str, Any]:
+        response = await self._client.get("backup/status")
+        response.raise_for_status()
+        return response.json()
+
+    async def quota_status(self) -> Mapping[str, Any]:
+        response = await self._client.get("quota/status")
+        response.raise_for_status()
+        return response.json()
+
+    async def reduced_capability_status(self) -> Mapping[str, Any]:
+        response = await self._client.get("capability/reduced")
+        response.raise_for_status()
+        return response.json()
+
     async def cancel(self) -> None:
         return None
 
@@ -153,6 +212,123 @@ async def _render_health(client: ChatClient, output: Output) -> None:
         if reason:
             line += f" ({reason})"
         _write(output, line)
+
+
+async def _handle_memory_command(client: HttpChatClient, output: Output, message: str) -> None:
+    """Handle /memory subcommands."""
+    parts = message.split()
+    if len(parts) < 2:
+        _write(output, "Usage: /memory <inspect|forget|export|reset|private-mode|profile|topic|backup|quota|reduced> [args...]")
+        return
+
+    subcommand = parts[1]
+
+    try:
+        if subcommand == "inspect":
+            payload = {}
+            # Parse optional arguments
+            for part in parts[2:]:
+                if "=" in part:
+                    key, value = part.split("=", 1)
+                    if key in {"subject_key", "source_id", "version_id", "limit", "include_forgotten", "direct_question"}:
+                        if key in {"limit"}:
+                            value = int(value)
+                        elif key in {"include_forgotten", "direct_question"}:
+                            value = value.lower() == "true"
+                        payload[key] = value
+            result = await client.memory_inspect(payload)
+            _write(output, json.dumps(result, indent=2))
+
+        elif subcommand == "forget":
+            payload = {}
+            for part in parts[2:]:
+                if "=" in part:
+                    key, value = part.split("=", 1)
+                    if key in {"subject_key", "source_id", "record_id", "version_id"}:
+                        payload[key] = value
+            if not payload:
+                _write(output, "Usage: /memory forget subject_key=... [source_id=...] [record_id=...] [version_id=...]")
+                return
+            result = await client.memory_forget(payload)
+            _write(output, json.dumps(result, indent=2))
+
+        elif subcommand == "export":
+            if len(parts) < 3:
+                _write(output, "Usage: /memory export <destination_path>")
+                return
+            destination = parts[2]
+            result = await client.memory_export(destination)
+            _write(output, json.dumps(result, indent=2))
+
+        elif subcommand == "reset":
+            confirmed = False
+            store_reference = ""
+            for part in parts[2:]:
+                if "=" in part:
+                    key, value = part.split("=", 1)
+                    if key == "confirmed":
+                        confirmed = value.lower() == "true"
+                    elif key == "store_reference":
+                        store_reference = value
+            if not confirmed or not store_reference:
+                _write(output, "Usage: /memory reset confirmed=true store_reference=<ref>")
+                return
+            result = await client.memory_reset(confirmed, store_reference)
+            _write(output, json.dumps(result, indent=2))
+
+        elif subcommand == "private-mode":
+            if len(parts) < 3:
+                _write(output, "Usage: /memory private-mode <session_id> [active=true|false]")
+                return
+            session_id = parts[2]
+            active = None
+            for part in parts[3:]:
+                if "=" in part:
+                    key, value = part.split("=", 1)
+                    if key == "active":
+                        active = value.lower() == "true"
+            result = await client.private_mode(session_id, active)
+            _write(output, json.dumps(result, indent=2))
+
+        elif subcommand == "profile":
+            result = await client.memory_profile()
+            _write(output, json.dumps(result, indent=2))
+
+        elif subcommand == "topic":
+            if len(parts) < 4:
+                _write(output, "Usage: /memory topic <topic_key> <command_id> <pause|resume|status> [provenance_label=...]")
+                return
+            topic_key = parts[2]
+            command_id = parts[3]
+            action = parts[4]
+            provenance = "owner topic action"
+            for part in parts[5:]:
+                if "=" in part:
+                    key, value = part.split("=", 1)
+                    if key == "provenance_label":
+                        provenance = value
+            result = await client.memory_topic(parts[2], parts[3], parts[4], provenance)
+            _write(output, json.dumps(result, indent=2))
+
+        elif subcommand == "backup":
+            result = await client.backup_status()
+            _write(output, json.dumps(result, indent=2))
+
+        elif subcommand == "quota":
+            result = await client.quota_status()
+            _write(output, json.dumps(result, indent=2))
+
+        elif subcommand == "reduced":
+            result = await client.reduced_capability_status()
+            _write(output, json.dumps(result, indent=2))
+
+        else:
+            _write(output, f"Unknown memory subcommand: {subcommand}. Available: inspect, forget, export, reset, private-mode, profile, topic, backup, quota, reduced")
+
+    except httpx.HTTPStatusError as e:
+        _write(output, f"[failed: {e.response.status_code}] {e.response.text}")
+    except Exception as e:
+        _write(output, f"[failed: {type(e).__name__}] {e}")
 
 
 def _terminal_width() -> int:
@@ -401,6 +577,10 @@ class ChatCli:
                     continue
                 if message == "/health":
                     runner.run(_render_health(self.client, self.output))
+                    continue
+                # Memory control commands
+                if message.startswith("/memory "):
+                    runner.run(_handle_memory_command(self.client, self.output, message))
                     continue
                 if message.startswith("/"):
                     _write(self.output, "Unknown command.")

@@ -1055,15 +1055,13 @@ class SqliteMemoryStore:
                     clauses.append("(instr(r.subject_key, ?) > 0 OR instr(r.record_kind, ?) > 0)")
                     term = query.query_text.casefold()
                     params.extend((term, term))
-                rows = self._conn.execute(
-                    "SELECT r.record_id, r.current_version_id, r.source_id, r.sensitivity, "
-                    "r.lifecycle, r.updated_at, r.subject_key, r.record_kind "
-                    "FROM memory_records r LEFT JOIN topic_state t ON t.topic_key = r.topic_key "
-                    f"WHERE {' AND '.join(clauses)} "
-                    "ORDER BY r.updated_at DESC, r.record_id ASC LIMIT ?",
-                    (*params, query.limit),
-                ).fetchall()
+                where_clause = ' AND '.join(clauses) if clauses else '1=1'
+                sql = f"SELECT r.record_id, r.current_version_id, r.source_id, r.sensitivity, r.lifecycle, r.updated_at, r.subject_key, r.record_kind FROM memory_records r LEFT JOIN topic_state t ON t.topic_key = r.topic_key WHERE {where_clause} ORDER BY r.updated_at DESC, r.record_id ASC LIMIT ?"
+                rows = self._conn.execute(sql, (*params, query.limit)).fetchall()
             except sqlite3.Error as exc:
+                return _memory_error(FailureCode.STORAGE, exc)
+            except Exception as exc:
+                # Catch any other exception that might occur during query execution
                 return _memory_error(FailureCode.STORAGE, exc)
         hits: list[MemoryHit] = []
         for row in rows:
