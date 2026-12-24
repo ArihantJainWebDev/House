@@ -12,7 +12,7 @@
 
 Mellow is a local-first AI assistant foundation. It uses one Core Service, one Reasoning Loop, a replaceable OpenAI-compatible provider layer, and a second terminal that shows how each reply was produced.
 
-> **Current status:** M01 Brain is Owner-accepted and merged to [`main`](https://github.com/ArihantJainWebDev/House/tree/main).
+> **Current status:** M01 Brain is Owner-accepted and merged to [`main`](https://github.com/ArihantJainWebDev/House/tree/main). M02 Memory is implemented and verified locally (architecture, tests, all 12 correctness properties, evaluation harness, benchmark and acceptance evidence) and is **ready for Owner review**; it is not yet accepted.
 
 ## M01 at a glance
 
@@ -139,10 +139,10 @@ Mellow currently reports:
 | --- | --- |
 | `capability_status` | Available |
 | `screen_observation` | Unavailable: not implemented |
-| Permanent memory | Not implemented in M01 |
-| Dashboard | Not implemented in M01 |
-| Voice and avatar | Not implemented in M01 |
-| External actions | Not implemented in M01 |
+| Permanent memory | Implemented in M02 (Owner review pending) |
+| Dashboard | Not implemented |
+| Voice and avatar | Not implemented |
+| External actions | Not implemented |
 
 Mellow should never claim to see the Owner's screen or perform actions that are not registered capabilities.
 
@@ -170,6 +170,17 @@ The final M01 offline gate passed with:
 
 See the full [acceptance report](docs/evidence/m01-acceptance.md), [engineering decisions](docs/decisions/), and [evidence index](docs/evidence/README.md).
 
+M02 Memory offline verification (CP11, not yet Owner-accepted):
+
+- Architecture: **6 contracts kept, 0 broken**
+- Tests: **1793 passed, 3 skipped, 10 deselected**
+- Correctness properties: **12 properties passed, ≥100 examples each**
+- Evaluation harness: **overall score 1.000, verdict PASS** (all six M02 groups pass)
+- O1 encryption benchmark: **application AES-GCM / Windows DPAPI selected** (SQLCipher unavailable)
+- O2/O3 benchmark: **blocked_unqualified** (all candidates unavailable offline)
+
+See [M02 acceptance evidence](docs/evidence/m02-acceptance.md) and [M02 CP10 properties](docs/evidence/m02-cp10-properties.md).
+
 ## Project structure
 
 ```text
@@ -192,7 +203,7 @@ House/
 ## Roadmap
 
 - **M01 Brain:** accepted and merged
-- **M02 Memory:** fresh local permanent memory, versioning, private mode, retrieval, encryption, backups, and offline behavior
+- **M02 Memory:** implemented and verified locally — permanent memory, versioning, private mode, retrieval, encryption, backups, and offline behavior; **Owner review pending**
 - **Later:** dashboard, vision, voice, avatar, and permissioned external actions
 
 ## License

@@ -7,7 +7,10 @@ from dataclasses import fields
 from pathlib import Path
 
 from mellow.evals.harness.models import Scenario
-from evals.scenarios.registry import GROUPS, all_baselines, all_scenarios, scenario_groups, validate_assets
+from evals.scenarios.registry import GROUPS, M02_GROUPS, all_baselines, all_scenarios, scenario_groups, validate_assets
+
+M01_SCRIPTED_VERSION = "fictional-scripted-v1"
+M02_FICTIONAL_VERSION = "m02-fictional-v1"
 
 
 BASELINES = Path(__file__).parents[2] / "evals" / "scenarios" / "baselines.json"
@@ -46,12 +49,18 @@ def test_every_scenario_is_a_fictional_scripted_shape_descriptor() -> None:
     for item in all_scenarios():
         assert isinstance(item, Scenario)
         assert item.fixture["fictional"] is True
-        assert item.fixture["execution"] == "scripted"
+        assert item.fixture["execution"] in ("scripted", "memory")
         assert "prompt" not in item.fixture and "reply" not in item.fixture
         assert "raw_body" not in item.fixture and "authorization" not in item.fixture
         assert callable(getattr(item.scorer, "score", None))
         assert isinstance(item.expected, dict) and set(item.expected) == {"shape"}
         assert all(isinstance(field, tuple) and len(field) == 2 for field in item.scorer.checks)
+        if item.group in M02_GROUPS:
+            assert item.fixture["execution"] == "memory"
+            assert "memory_plan" in item.fixture
+        else:
+            assert item.fixture["execution"] == "scripted"
+            assert "script_plan" in item.fixture
 
 
 def test_scenario_assets_contain_no_secret_shaped_literals_or_personal_data() -> None:
@@ -67,12 +76,15 @@ def test_scenario_assets_contain_no_secret_shaped_literals_or_personal_data() ->
 def test_baselines_cover_every_group_and_are_explicitly_unmeasured() -> None:
     raw = json.loads(BASELINES.read_text(encoding="utf-8"))
     assert raw["schema_version"] == 1
-    assert raw["baseline_version"] == "fictional-scripted-v1"
+    assert raw["baseline_version"] == M01_SCRIPTED_VERSION
     assert raw["measured"] is False
     assert raw["evidence_status"] == "initial_target_not_evidence"
     baselines = all_baselines()
     assert {item.group for item in baselines} == set(GROUPS)
-    assert all(item.version == "fictional-scripted-v1" for item in baselines)
+    assert all(
+        item.version == M01_SCRIPTED_VERSION if item.group not in M02_GROUPS else item.version == M02_FICTIONAL_VERSION
+        for item in baselines
+    )
     assert all(item.score_threshold == 1.0 for item in baselines)
 
 

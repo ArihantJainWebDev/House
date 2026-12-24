@@ -67,6 +67,18 @@ What this checkpoint demonstrates. What it does **not** demonstrate. Not an acce
 | [m01-cp5-terminals](m01-cp5-terminals.md) | 2026-12-06 | `checkpoint(m01): add chat and trace terminals` | Owner accepted process/wiring; real chat-quality review deferred to CP8 |
 | [m01-cp6-evaluation](m01-cp6-evaluation.md) | 2026-12-08 | pending | Agent-verified; offline evaluation PASS; no Owner acceptance claim; final m01 review deferred to CP8 |
 | [m01-cp7-properties](m01-cp7-properties.md) | 2026-12-06 | pending | Agent-verified; 13 properties passed at 100 examples each; no Owner acceptance claim; final m01 review deferred to CP8 |
+| [m02-cp0-foundation](m02-cp0-foundation.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; M02 foundation established |
+| [m02-cp1-storage](m02-cp1-storage.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; encrypted append-only storage |
+| [m02-cp2-memory-controls](m02-cp2-memory-controls.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; memory service, Owner controls, private mode, extraction |
+| [m02-cp3-profile-topics](m02-cp3-profile-topics.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; profile projection and topic pause/resume |
+| [m02-cp4-retrieval-scale](m02-cp4-retrieval-scale.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; retrieval, token budgeting, scale benchmark |
+| [m02-cp5-sensitivity](m02-cp5-sensitivity.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; sensitivity gate and secret locality |
+| [m02-cp6-offline-routing](m02-cp6-offline-routing.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; quota ledger and offline local routing |
+| [m02-cp7-backup](m02-cp7-backup.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; encrypted backup and restore |
+| [m02-cp8-controls-api](m02-cp8-controls-api.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; memory controls API and registered tools |
+| [m02-cp9-evaluation](m02-cp9-evaluation.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; M02 evaluation scenarios, report card, acceptance evidence integration |
+| [m02-cp10-properties](m02-cp10-properties.md) | 2026-12-24 | `cfeed47` `checkpoint(m02): verify memory correctness properties` | Agent-verified; all 12 correctness properties pass at ≥100 examples each; not Owner-accepted |
+| [m02-acceptance](m02-acceptance.md) | 2026-12-24 | pending CP11 commit | Agent-verified; clean install gate, full offline suite, all 12 properties, evaluation harness, O1/O2/O3 benchmark evidence, acceptance demonstrations; **Owner review pending** |
 
 ## CP5 repeated-message recovery note
 
