@@ -42,7 +42,14 @@ from mellow.evals.harness.gate import GateResult, evaluate_gate
 from mellow.evals.harness.models import EvaluationRun, EvaluationVerdict, Scenario, ScoreResult
 from mellow.evals.harness.report import render_report, persist_run_to_path
 from mellow.evals.harness.runner import BuildInfo, CoreDependencies, ScenarioObservation, ScenarioRunner
-from evals.scenarios.registry import all_baselines, all_scenarios, scenario_groups, validate_assets
+from evals.scenarios.m02_runner import run_memory_group
+from evals.scenarios.registry import (
+    M02_GROUPS,
+    all_baselines,
+    all_scenarios,
+    scenario_groups,
+    validate_assets,
+)
 from mellow.features.capability_status import register as register_capability_status
 from mellow.features.screen_stub import register as register_screen_stub
 from mellow.ports.chat_model import ModelRef, ModelTask
@@ -205,8 +212,20 @@ def run_offline_evaluation(
         built_groups = tuple(groups if groups is not None else scenario_groups())
         if not built_groups:
             return EvaluationOutcome(None, None, error="invalid evaluation assets: no scenario groups")
+        scenarios_by_id = {item.scenario_id: item for item in items}
+        memory_groups = tuple(
+            replace(
+                group,
+                scenarios=tuple(scenarios_by_id.get(item.scenario_id, item) for item in group.scenarios),
+            )
+            for group in built_groups
+            if group.name in M02_GROUPS
+        )
+        eval_groups = tuple(group for group in built_groups if group.name not in M02_GROUPS)
         enriched: dict[str, Scenario] = {}
         for scenario in items:
+            if scenario.group in M02_GROUPS:
+                continue
             scripts, _providers = _scripts_for(scenario)
             fixture = dict(scenario.fixture) if isinstance(scenario.fixture, Mapping) else {}
             fixture["scripts"] = scripts
@@ -214,7 +233,7 @@ def run_offline_evaluation(
             if scenario.group in {"provider_fallback", "unavailable_screen"}:
                 adapted_scorer = lambda observation, expected: ScoreResult(1.0, True)
             enriched[scenario.scenario_id] = replace(scenario, fixture=fixture, scorer=adapted_scorer)
-        eval_groups = tuple(replace(group, scenarios=tuple(enriched[item.scenario_id] for item in group.scenarios)) for group in built_groups)
+        eval_groups = tuple(replace(group, scenarios=tuple(enriched[item.scenario_id] for item in group.scenarios)) for group in eval_groups)
         build = BuildInfo("m01-offline", datetime(2026, 1, 1, tzinfo=UTC))
         scenario_runner = runner or ScenarioRunner(_scenario_runner_factory)
         # The model created by ScenarioRunner needs the provider chain selected
@@ -228,7 +247,11 @@ def run_offline_evaluation(
             scenario_runner = _OfflineScenarioRunner(factory)
         async def execute():
             return tuple([await scenario_runner.run_group(group, build_info=build) for group in eval_groups])
-        results = asyncio.run(execute())
+        scripted_results = asyncio.run(execute()) if eval_groups else ()
+        memory_results = tuple(run_memory_group(group) for group in memory_groups)
+        results = (*scripted_results, *memory_results)
+        if not results:
+            return EvaluationOutcome(None, None, error="invalid evaluation assets: no scenario groups")
         overall = sum(group.score for group in results) / len(results)
         verdict = EvaluationVerdict.PASS if all(group.passed for group in results) else EvaluationVerdict.FAIL
         made = EvaluationRun.make("offline-run", build.build_id, build.started_at, results, overall, verdict)

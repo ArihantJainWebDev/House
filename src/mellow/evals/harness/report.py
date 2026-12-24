@@ -127,11 +127,29 @@ def render_report(run: EvaluationRun, previous: EvaluationRun | None = None) -> 
             f"{group.group}  {passed}/{total}       {_score(group.score)}  "
             f"{_delta_text(_delta(run, group, previous))}  {latency}             {tokens}          {_verdict(EvaluationVerdict.PASS if group.passed else EvaluationVerdict.FAIL)}"
         )
+        if group.annotations:
+            rendered_annotations = " ".join(
+                f"{key}={_annotation_text(group.annotations[key])}"
+                for key in sorted(group.annotations)
+            )
+            lines.append(f"  {group.group} checks: {rendered_annotations}")
     lines.extend([
         f"OVERALL score {_score(run.overall_score)} verdict {_verdict(run.verdict)}",
-        "",
     ])
+    references = [(group.group, item) for group in run.group_results for item in group.references]
+    if references:
+        lines.append("BENCHMARK REFERENCES")
+        lines.extend(f"{group}: {reference}" for group, reference in references)
+    lines.append("")
     return "\n".join(lines)
+
+
+def _annotation_text(value: object) -> str:
+    if isinstance(value, bool):
+        return "pass" if value else "fail"
+    if isinstance(value, float):
+        return f"{value:.3f}"
+    return str(value)
 
 
 def _scenario_json(result: ScenarioResult) -> dict[str, object]:
@@ -151,7 +169,7 @@ def run_to_json(run: EvaluationRun) -> dict[str, object]:
     """Convert a run to versioned JSON-safe data, omitting raw failure text."""
     groups: list[dict[str, object]] = []
     for group in run.group_results:
-        groups.append({
+        entry: dict[str, object] = {
             "group": group.group,
             "score": group.score,
             "passed": group.passed,
@@ -162,7 +180,12 @@ def run_to_json(run: EvaluationRun) -> dict[str, object]:
             "latency_ms": list(group.latency_ms),
             "tokens": list(group.tokens),
             "scenario_results": [_scenario_json(item) for item in group.scenario_results],
-        })
+        }
+        if group.annotations:
+            entry["annotations"] = dict(sorted(group.annotations.items()))
+        if group.references:
+            entry["references"] = list(group.references)
+        groups.append(entry)
     return {
         "schema_version": SCHEMA_VERSION,
         "run": {

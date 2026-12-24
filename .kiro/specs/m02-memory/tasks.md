@@ -253,19 +253,19 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
 
 ### 10. Evaluation scenarios and report card integration (CP9)
 
-- [ ] 10.1 Add fictional M02 evaluation scenarios for restart recall, correction/version history, inspection, forgetting, Private Mode, profile citations, pause/resume, retrieval filtering, token budgeting, secret locality, quota fallback, offline Local Model routing, backup/restore, and extra-destination verification. Keep the harness unable to access Owner data.
+- [x] 10.1 Add fictional M02 evaluation scenarios for restart recall, correction/version history, inspection, forgetting, Private Mode, profile citations, pause/resume, retrieval filtering, token budgeting, secret locality, quota fallback, offline Local Model routing, backup/restore, and extra-destination verification. Keep the harness unable to access Owner data.
   - _Depends on:_ 3.6, 4.5, 5.7, 6.4, 7.4, 8.5, 9.5
   - _Requirements:_ 1.1, 1.4, 2.1, 2.2, 2.6, 3.3, 3.4, 4.1, 4.3, 4.4, 4.5, 5.1, 5.3, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3, 8.1, 8.3, 8.4
 
-- [ ] 10.2 Extend the existing Evaluation Harness report card with M02 groups, relevance-at-k, latency at 1k/100k/1M, privacy verdicts, migration/backup verdicts, provider/offline verdicts, benchmark decision references, and baseline regression gating. Persist reports without plaintext memory content.
+- [x] 10.2 Extend the existing Evaluation Harness report card with M02 groups, relevance-at-k, latency at 1k/100k/1M, privacy verdicts, migration/backup verdicts, provider/offline verdicts, benchmark decision references, and baseline regression gating. Persist reports without plaintext memory content.
   - _Depends on:_ 10.1, 5.5, 8.4
   - _Requirements:_ 1.6, 3.3, 3.4, 4.2, 4.3, 4.4, 5.3, 8.1, 8.3
 
-- [ ] 10.3 Write evaluation integration tests and acceptance evidence generation for the M02 scenarios, including report-card persistence, baseline failures, no-secret assertions, benchmark artifacts, and safe diagnostics.
+- [x] 10.3 Write evaluation integration tests and acceptance evidence generation for the M02 scenarios, including report-card persistence, baseline failures, no-secret assertions, benchmark artifacts, and safe diagnostics.
   - _Depends on:_ 10.2
   - _Requirements:_ 1.6, 3.3, 3.4, 4.2, 4.3, 4.4, 5.3, 8.1, 8.3
 
-- [ ] 10.4 **CP9 checkpoint.** Run the full M02 evaluation harness and forced-regression checks, write `docs/evidence/m02-cp9-evaluation.md` with the report card and benchmark references, commit `checkpoint(m02): integrate memory evaluation scenarios`, and push.
+- [x] 10.4 **CP9 checkpoint.** Run the full M02 evaluation harness and forced-regression checks, write `docs/evidence/m02-cp9-evaluation.md` with the report card and benchmark references, commit `checkpoint(m02): integrate memory evaluation scenarios`, and push.
   - _Depends on:_ 10.3
   - _Requirements:_ 1.6, 3.3, 3.4, 4.2, 4.3, 4.4, 5.3, 8.1, 8.3
 

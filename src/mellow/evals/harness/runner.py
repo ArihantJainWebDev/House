@@ -85,6 +85,44 @@ class ScenarioObservation:
     provider_calls: int
     fallback_calls: int
     tool_calls: int
+    # M02 memory observations.  These are safe counts, booleans, bounded
+    # identifiers, and aggregate measurements only; no memory content has a
+    # field here.
+    memory_hits: int = 0
+    memory_restarted: bool = False
+    memory_digest_preserved: bool = False
+    memory_versions: int = 0
+    memory_history_preserved: bool = False
+    memory_current_updated: bool = False
+    memory_inspect_count: int = 0
+    memory_inspection_safe: bool = False
+    memory_forgotten_matches: int = -1
+    memory_unrelated_matches: int = -1
+    memory_profile_fields: int = 0
+    memory_citations_valid: bool = False
+    memory_profile_safe: bool = False
+    memory_paused_matches: int = -1
+    memory_resumed_matches: int = -1
+    memory_records_preserved: bool = False
+    memory_filtered_hits: int = -1
+    memory_filtered_excluded: int = -1
+    memory_private_persisted: bool = True
+    memory_plaintext_leaks: int = 1
+    memory_local_route: bool = False
+    memory_within_budget: bool = False
+    memory_priority_ok: bool = False
+    memory_omitted_positive: bool = False
+    memory_quota_routed: str | None = None
+    memory_quota_content_free: bool = False
+    memory_provider_used: str | None = None
+    memory_reduced_capability: bool = False
+    memory_backup_verified: bool = False
+    memory_restore_equal: bool = False
+    memory_extra_destination: bool = False
+    memory_scale_status: str | None = None
+    memory_scale_within_bound: bool = False
+    memory_relevance_at_k: float | None = None
+    memory_relevance_ok: bool = False
 
 
 @dataclass(frozen=True, slots=True)

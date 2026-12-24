@@ -212,11 +212,14 @@ class GroupResult:
     delta: float | None = None
     latency_ms: tuple[float, ...] = ()
     tokens: tuple[int, ...] = ()
+    annotations: Mapping[str, object] = MappingProxyType({})
+    references: tuple[str, ...] = ()
 
     @classmethod
     def make(cls, group: str, scenario_results: Sequence[ScenarioResult], score: float, passed: bool,
              baseline: float, *, delta: float | None = None, latency_ms: Sequence[float] = (),
-             tokens: Sequence[int] = ()) -> Result[GroupResult, ValidationError]:
+             tokens: Sequence[int] = (), annotations: Mapping[str, object] | None = None,
+             references: Sequence[str] = ()) -> Result[GroupResult, ValidationError]:
         if _identifier(group, "group") is None or not _score(score) or not _score(baseline) or not isinstance(passed, bool):
             return _invalid("group result has invalid identity, score, or baseline")
         if delta is not None and (not isinstance(delta, (int, float)) or isinstance(delta, bool) or not math.isfinite(delta)):
@@ -225,8 +228,29 @@ class GroupResult:
             not isinstance(value, int) or isinstance(value, bool) or value < 0 for value in tokens
         ):
             return _invalid("group measurements must be non-negative")
+        extra = dict(annotations or {})
+        if any(_identifier(str(key), "annotation key") is None for key in extra):
+            return _invalid("group annotations require safe keys")
+        for value in extra.values():
+            if isinstance(value, str):
+                if _identifier(value, "annotation value") is None:
+                    return _invalid("group annotation values must be safe")
+            elif isinstance(value, bool):
+                continue
+            elif isinstance(value, (int, float)):
+                if not math.isfinite(float(value)):
+                    return _invalid("group annotation measurements must be finite")
+            elif value is not None:
+                return _invalid("group annotation value is invalid")
+        ordered_references = tuple(references)
+        if any(
+            not isinstance(item, str) or not item or len(item) > 200 or ".." in item
+            for item in ordered_references
+        ):
+            return _invalid("group references are invalid")
         results = tuple(sorted(scenario_results, key=lambda item: item.scenario_id))
-        return Ok(cls(group, results, float(score), passed, float(baseline), delta, tuple(latency_ms), tuple(tokens)))
+        return Ok(cls(group, results, float(score), passed, float(baseline), delta, tuple(latency_ms),
+                      tuple(tokens), MappingProxyType(extra), ordered_references))
 
 
 @dataclass(frozen=True, slots=True)

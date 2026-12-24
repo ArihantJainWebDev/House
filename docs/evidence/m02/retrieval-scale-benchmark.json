@@ -1,0 +1,174 @@
+{
+  "dotenv_read": false,
+  "fictional_generated_data": true,
+  "kind": "m02-retrieval-scale-benchmark",
+  "limitations": [
+    "Measurements are local laptop observations, not production capacity guarantees",
+    "No hosted model, embedding service, live API, or personal store is accessed"
+  ],
+  "machine": {
+    "cpu_count": 8,
+    "machine": "AMD64",
+    "python": "3.14.7",
+    "release": "11",
+    "system": "Windows"
+  },
+  "network_used": false,
+  "personal_data_used": false,
+  "repeatability": {
+    "config": {
+      "batch_size": 5000,
+      "k": 10,
+      "query_count": 3,
+      "samples": 1,
+      "seed": 20261202,
+      "sizes": [
+        1000,
+        100000,
+        1000000
+      ],
+      "token_budget": 256,
+      "warmups": 1
+    },
+    "factory": "BenchmarkDatasetFactory",
+    "seed": 20261202
+  },
+  "scales": [
+    {
+      "crash_recovery": {
+        "latency_ms": 17.062,
+        "method": "close-and-reopen-local-sqlite-index",
+        "persistence_verified": true,
+        "status": "completed"
+      },
+      "failures": [],
+      "index_build_ms": 32.977,
+      "index_update_ms": 22.641,
+      "indexed_records": 1000,
+      "k": 10,
+      "latency_ms": {
+        "p50": 15.637,
+        "p95": 17.246,
+        "samples": 3
+      },
+      "limitations": [
+        "RAM is process RSS delta and may include unrelated interpreter allocations",
+        "crash recovery is simulated by close/reopen, not power-loss injection",
+        "the local normalized full-text adapter is benchmarked; optional vector candidates are qualified separately"
+      ],
+      "persistence": {
+        "records_reopened": 1000,
+        "status": "completed"
+      },
+      "query_count": 3,
+      "ram_bytes": null,
+      "ram_bytes_delta": null,
+      "ram_measurement": "process RSS after scale; delta is relative to scale start",
+      "relevance_at_k": 0.8,
+      "sample_size": 1000,
+      "samples_per_query": 1,
+      "status": "completed",
+      "token_budget": {
+        "budget_tokens": 256,
+        "estimated_tokens": 211,
+        "omitted_memories": 8,
+        "reduced_context": true,
+        "retained_memories": 2,
+        "status": "completed",
+        "within_budget": true
+      },
+      "warmups": 1
+    },
+    {
+      "crash_recovery": {
+        "latency_ms": 2171.778,
+        "method": "close-and-reopen-local-sqlite-index",
+        "persistence_verified": true,
+        "status": "completed"
+      },
+      "failures": [],
+      "index_build_ms": 2211.705,
+      "index_update_ms": 100.621,
+      "indexed_records": 100000,
+      "k": 10,
+      "latency_ms": {
+        "p50": 2217.895,
+        "p95": 2574.567,
+        "samples": 3
+      },
+      "limitations": [
+        "RAM is process RSS delta and may include unrelated interpreter allocations",
+        "crash recovery is simulated by close/reopen, not power-loss injection",
+        "the local normalized full-text adapter is benchmarked; optional vector candidates are qualified separately"
+      ],
+      "persistence": {
+        "records_reopened": 100000,
+        "status": "completed"
+      },
+      "query_count": 3,
+      "ram_bytes": null,
+      "ram_bytes_delta": null,
+      "ram_measurement": "process RSS after scale; delta is relative to scale start",
+      "relevance_at_k": 1.0,
+      "sample_size": 100000,
+      "samples_per_query": 1,
+      "status": "completed",
+      "token_budget": {
+        "budget_tokens": 256,
+        "estimated_tokens": 211,
+        "omitted_memories": 8,
+        "reduced_context": true,
+        "retained_memories": 2,
+        "status": "completed",
+        "within_budget": true
+      },
+      "warmups": 1
+    },
+    {
+      "crash_recovery": {
+        "latency_ms": 25127.932,
+        "method": "close-and-reopen-local-sqlite-index",
+        "persistence_verified": true,
+        "status": "completed"
+      },
+      "failures": [],
+      "index_build_ms": 24215.059,
+      "index_update_ms": 118.168,
+      "indexed_records": 1000000,
+      "k": 10,
+      "latency_ms": {
+        "p50": 27348.294,
+        "p95": 29042.059,
+        "samples": 3
+      },
+      "limitations": [
+        "RAM is process RSS delta and may include unrelated interpreter allocations",
+        "crash recovery is simulated by close/reopen, not power-loss injection",
+        "the local normalized full-text adapter is benchmarked; optional vector candidates are qualified separately"
+      ],
+      "persistence": {
+        "records_reopened": 1000000,
+        "status": "completed"
+      },
+      "query_count": 3,
+      "ram_bytes": null,
+      "ram_bytes_delta": null,
+      "ram_measurement": "process RSS after scale; delta is relative to scale start",
+      "relevance_at_k": 1.0,
+      "sample_size": 1000000,
+      "samples_per_query": 1,
+      "status": "completed",
+      "token_budget": {
+        "budget_tokens": 256,
+        "estimated_tokens": 211,
+        "omitted_memories": 8,
+        "reduced_context": true,
+        "retained_memories": 2,
+        "status": "completed",
+        "within_budget": true
+      },
+      "warmups": 1
+    }
+  ],
+  "schema_version": 1
+}

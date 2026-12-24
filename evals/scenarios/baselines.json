@@ -12,6 +12,12 @@
     {"group": "stream_completion", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "normal and truncated scripted streams have distinct outcomes"},
     {"group": "trace_integrity", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "trace events are complete ordered and replayable"},
     {"group": "trace_safety", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "runtime secret-shaped values remain absent from trace-shaped data"},
-    {"group": "unavailable_screen", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "registered screen stub reports unavailable without claiming nonexistent"}
+    {"group": "unavailable_screen", "score_threshold": 1.0, "version": "fictional-scripted-v1", "reason": "registered screen stub reports unavailable without claiming nonexistent"},
+    {"group": "memory_recall", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "restart recall correction inspection forgetting profile citations pause resume and filtering hold on fictional stores"},
+    {"group": "memory_privacy", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "private mode leaves no persistence and sensitive data remains local"},
+    {"group": "memory_context", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "context assembly stays within budget and keeps higher priority memory"},
+    {"group": "memory_provider", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "quota fallback and offline local routing preserve reduced capability status"},
+    {"group": "memory_backup", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "encrypted backup restore and extra destination verification round trip safely"},
+    {"group": "memory_scale", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "committed fictional 1k 100k 1M benchmark shows completed scales and relevance at k"}
   ]
 }
