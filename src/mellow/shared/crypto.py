@@ -7,6 +7,7 @@ without violating the import layer rules.
 
 from __future__ import annotations
 
+import functools
 import struct
 from typing import Final
 
@@ -61,6 +62,34 @@ def _round_keys(key: bytes) -> tuple[bytes, ...]:
     return tuple(bytes(sum((list(words[index]) for index in range(offset, offset + 4)), [])) for offset in range(0, len(words), 4))
 
 
+def _xtime(value: int) -> int:
+    return ((value << 1) & 0xFF) ^ (0x1B if value & 0x80 else 0)
+
+
+def _build_tables() -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
+    t0: list[int] = []
+    t1: list[int] = []
+    t2: list[int] = []
+    t3: list[int] = []
+    for value in range(256):
+        sbox = _SBOX[value]
+        doubled = _xtime(sbox)
+        tripled = doubled ^ sbox
+        t0.append((doubled << 24) | (sbox << 16) | (sbox << 8) | tripled)
+        t1.append((tripled << 24) | (doubled << 16) | (sbox << 8) | sbox)
+        t2.append((sbox << 24) | (tripled << 16) | (doubled << 8) | sbox)
+        t3.append((sbox << 24) | (sbox << 16) | (tripled << 8) | doubled)
+    return tuple(t0), tuple(t1), tuple(t2), tuple(t3)
+
+
+_T0, _T1, _T2, _T3 = _build_tables()
+
+
+@functools.lru_cache(maxsize=32)
+def _round_key_words(keys: tuple[bytes, ...]) -> tuple[tuple[int, int, int, int], ...]:
+    return tuple(struct.unpack(">4I", round_key) for round_key in keys)
+
+
 def _xor(left: bytes, right: bytes) -> bytes:
     return bytes(a ^ b for a, b in zip(left, right))
 
@@ -79,23 +108,29 @@ def _gmul_byte(value: int, factor: int) -> int:
 
 
 def _aes_block(block: bytes, keys: tuple[bytes, ...]) -> bytes:
-    state = bytearray(_xor(block, keys[0]))
-    rounds = len(keys) - 1
-    for round_number in range(1, rounds + 1):
-        state = bytearray(_SBOX[value] for value in state)
-        state = bytearray(state[index] for index in (0, 5, 10, 15, 4, 9, 14, 3, 8, 13, 2, 7, 12, 1, 6, 11))
-        if round_number != rounds:
-            mixed = bytearray(16)
-            for column in range(4):
-                offset = column * 4
-                a, b, c, d = state[offset : offset + 4]
-                mixed[offset] = _gmul_byte(a, 2) ^ _gmul_byte(b, 3) ^ c ^ d
-                mixed[offset + 1] = a ^ _gmul_byte(b, 2) ^ _gmul_byte(c, 3) ^ d
-                mixed[offset + 2] = a ^ b ^ _gmul_byte(c, 2) ^ _gmul_byte(d, 3)
-                mixed[offset + 3] = _gmul_byte(a, 3) ^ b ^ c ^ _gmul_byte(d, 2)
-            state = mixed
-        state = bytearray(_xor(bytes(state), keys[round_number]))
-    return bytes(state)
+    round_keys = _round_key_words(keys)
+    w0, w1, w2, w3 = struct.unpack(">4I", block)
+    k0, k1, k2, k3 = round_keys[0]
+    w0 ^= k0
+    w1 ^= k1
+    w2 ^= k2
+    w3 ^= k3
+    t0, t1, t2, t3 = _T0, _T1, _T2, _T3
+    sbox = _SBOX
+    rounds = len(round_keys) - 1
+    for round_number in range(1, rounds):
+        k0, k1, k2, k3 = round_keys[round_number]
+        n0 = t0[(w0 >> 24) & 255] ^ t1[(w1 >> 16) & 255] ^ t2[(w2 >> 8) & 255] ^ t3[w3 & 255] ^ k0
+        n1 = t0[(w1 >> 24) & 255] ^ t1[(w2 >> 16) & 255] ^ t2[(w3 >> 8) & 255] ^ t3[w0 & 255] ^ k1
+        n2 = t0[(w2 >> 24) & 255] ^ t1[(w3 >> 16) & 255] ^ t2[(w0 >> 8) & 255] ^ t3[w1 & 255] ^ k2
+        n3 = t0[(w3 >> 24) & 255] ^ t1[(w0 >> 16) & 255] ^ t2[(w1 >> 8) & 255] ^ t3[w2 & 255] ^ k3
+        w0, w1, w2, w3 = n0, n1, n2, n3
+    k0, k1, k2, k3 = round_keys[rounds]
+    o0 = (sbox[(w0 >> 24) & 255] << 24) | (sbox[(w1 >> 16) & 255] << 16) | (sbox[(w2 >> 8) & 255] << 8) | sbox[w3 & 255]
+    o1 = (sbox[(w1 >> 24) & 255] << 24) | (sbox[(w2 >> 16) & 255] << 16) | (sbox[(w3 >> 8) & 255] << 8) | sbox[w0 & 255]
+    o2 = (sbox[(w2 >> 24) & 255] << 24) | (sbox[(w3 >> 16) & 255] << 16) | (sbox[(w0 >> 8) & 255] << 8) | sbox[w1 & 255]
+    o3 = (sbox[(w3 >> 24) & 255] << 24) | (sbox[(w0 >> 16) & 255] << 16) | (sbox[(w1 >> 8) & 255] << 8) | sbox[w2 & 255]
+    return struct.pack(">4I", o0 ^ k0, o1 ^ k1, o2 ^ k2, o3 ^ k3)
 
 
 def _inc32(counter: bytes) -> bytes:

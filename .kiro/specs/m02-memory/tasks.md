@@ -271,55 +271,55 @@ The design uses Python, SQLite, injected ports, and the existing M01 Core Servic
 
 ### 11. Property-based correctness verification (CP10)
 
-- [ ] 11.1 Write the Hypothesis test for **Design Property 1: Append-only preservation**. Generate valid append sequences and assert every earlier record/version remains addressable with its original source and content digest.
+- [x] 11.1 Write the Hypothesis test for **Design Property 1: Append-only preservation**. Generate valid append sequences and assert every earlier record/version remains addressable with its original source and content digest.
   - _Depends on:_ 2.5, 3.5
   - _Requirements:_ 1.1, 1.2, 1.5
 
-- [ ] 11.2 Write the Hypothesis test for **Design Property 2: Version-chain preservation**. Generate valid supersession sequences and assert the current version is last while all superseded versions remain immutable history.
+- [x] 11.2 Write the Hypothesis test for **Design Property 2: Version-chain preservation**. Generate valid supersession sequences and assert the current version is last while all superseded versions remain immutable history.
   - _Depends on:_ 3.5
   - _Requirements:_ 1.4
 
-- [ ] 11.3 Write the Hypothesis test for **Design Property 3: Private-mode non-persistence**. Generate exchanges handled in Private Mode and assert no exchange, derived record, or extraction job exists for the exchange.
+- [x] 11.3 Write the Hypothesis test for **Design Property 3: Private-mode non-persistence**. Generate exchanges handled in Private Mode and assert no exchange, derived record, or extraction job exists for the exchange.
   - _Depends on:_ 3.5
   - _Requirements:_ 1.7, 2.6
 
-- [ ] 11.4 Write the Hypothesis test for **Design Property 4: Forgetting removes retrieval eligibility**. Generate stores and selectors, forget matching records, and assert no future proactive result contains a match while unrelated canonical state remains unchanged.
+- [x] 11.4 Write the Hypothesis test for **Design Property 4: Forgetting removes retrieval eligibility**. Generate stores and selectors, forget matching records, and assert no future proactive result contains a match while unrelated canonical state remains unchanged.
   - _Depends on:_ 5.6, 3.5
   - _Requirements:_ 2.2, 2.3
 
-- [ ] 11.5 Write the Hypothesis test for **Design Property 5: Backup round trip**. Generate valid encrypted stores, create verified backups, restore with the correct key, and compare exchanges, records, versions, sources, profile inputs, and topic states.
+- [x] 11.5 Write the Hypothesis test for **Design Property 5: Backup round trip**. Generate valid encrypted stores, create verified backups, restore with the correct key, and compare exchanges, records, versions, sources, profile inputs, and topic states.
   - _Depends on:_ 8.4
   - _Requirements:_ 3.3, 3.4
 
-- [ ] 11.6 Write the Hypothesis test for **Design Property 6: Retrieval reference-model equivalence**. Generate queries, records, relevance/recency values, pause states, and budgets, then compare service ordering and omission decisions with the deterministic selector.
+- [x] 11.6 Write the Hypothesis test for **Design Property 6: Retrieval reference-model equivalence**. Generate queries, records, relevance/recency values, pause states, and budgets, then compare service ordering and omission decisions with the deterministic selector.
   - _Depends on:_ 5.6
   - _Requirements:_ 4.1, 4.4, 4.5, 7.1
 
-- [ ] 11.7 Write the Hypothesis test for **Design Property 7: Sensitive-data non-leakage**. Generate requests containing configured Sensitive Data and assert the value never appears in Hosted Model requests, store content, traces, exports, or logs.
+- [x] 11.7 Write the Hypothesis test for **Design Property 7: Sensitive-data non-leakage**. Generate requests containing configured Sensitive Data and assert the value never appears in Hosted Model requests, store content, traces, exports, or logs.
   - _Depends on:_ 6.3
   - _Requirements:_ 5.1, 5.3, 5.5
 
-- [ ] 11.8 Write the Hypothesis test for **Design Property 8: Profile projection equivalence**. Generate current non-forgotten Owner records and assert the projection equals the reference projection, including correction and forgetting changes.
+- [x] 11.8 Write the Hypothesis test for **Design Property 8: Profile projection equivalence**. Generate current non-forgotten Owner records and assert the projection equals the reference projection, including correction and forgetting changes.
   - _Depends on:_ 4.4
   - _Requirements:_ 6.1, 6.4
 
-- [ ] 11.9 Write the Hypothesis test for **Design Property 9: Topic pause/resume round trip**. Generate topic/store states and assert pausing removes proactive eligibility without deletion and resuming restores the prior eligibility set.
+- [x] 11.9 Write the Hypothesis test for **Design Property 9: Topic pause/resume round trip**. Generate topic/store states and assert pausing removes proactive eligibility without deletion and resuming restores the prior eligibility set.
   - _Depends on:_ 4.4
   - _Requirements:_ 7.1, 7.3
 
-- [ ] 11.10 Write the Hypothesis test for **Design Property 10: Quota accounting**. Generate provider outcomes and token usage, then assert ledger totals equal accepted requests and reported tokens without request content.
+- [x] 11.10 Write the Hypothesis test for **Design Property 10: Quota accounting**. Generate provider outcomes and token usage, then assert ledger totals equal accepted requests and reported tokens without request content.
   - _Depends on:_ 7.3
   - _Requirements:_ 8.1
 
-- [ ] 11.11 Write the Hypothesis test for **Design Property 11: Schema migration preservation**. Generate supported schema-version states and assert migration preserves non-corrupt exchanges, records, versions, sources, and lifecycle states.
+- [x] 11.11 Write the Hypothesis test for **Design Property 11: Schema migration preservation**. Generate supported schema-version states and assert migration preserves non-corrupt exchanges, records, versions, sources, and lifecycle states.
   - _Depends on:_ 2.5
   - _Requirements:_ 1.6
 
-- [ ] 11.12 Write the Hypothesis test for **Design Property 12: Context budget enforcement**. Generate Profile, retrieved-memory, recent-turn, and budget inputs and assert the assembled context never exceeds budget and retains the reference selector’s higher-priority content.
+- [x] 11.12 Write the Hypothesis test for **Design Property 12: Context budget enforcement**. Generate Profile, retrieved-memory, recent-turn, and budget inputs and assert the assembled context never exceeds budget and retains the reference selector’s higher-priority content.
   - _Depends on:_ 5.6, 4.4
   - _Requirements:_ 4.4, 4.5, 6.2
 
-- [ ] 11.13 **CP10 checkpoint.** Run all 12 M02 correctness properties with at least 100 examples each, record any discovered seed and repair evidence, write `docs/evidence/m02-cp10-properties.md`, commit `checkpoint(m02): verify memory correctness properties`, and push.
+- [x] 11.13 **CP10 checkpoint.** Run all 12 M02 correctness properties with at least 100 examples each, record any discovered seed and repair evidence, write `docs/evidence/m02-cp10-properties.md`, commit `checkpoint(m02): verify memory correctness properties`, and push.
   - _Depends on:_ 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.11, 11.12
   - _Requirements:_ 1.1, 1.2, 1.4, 1.6, 1.7, 2.2, 2.3, 2.6, 3.3, 3.4, 4.1, 4.4, 4.5, 5.1, 5.3, 5.5, 6.1, 6.2, 6.4, 7.1, 7.3, 8.1
 
