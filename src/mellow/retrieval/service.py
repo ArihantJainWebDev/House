@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from mellow.memory.types import (
@@ -37,6 +37,7 @@ _VERSION_PRIORITY = {
     LifecycleState.SUPERSEDED: 0,
     LifecycleState.FORGOTTEN: -1,
 }
+_MAX_SUMMARY_CHARS = 500
 
 
 @dataclass(slots=True)
@@ -310,7 +311,7 @@ class MemoryRetrievalService:
     def _as_hit(self, candidate: _Candidate, *, score: float | None = None) -> MemoryHit:
         metadata = candidate.metadata
         canonical = candidate.canonical
-        return MemoryHit(
+        hit = MemoryHit(
             metadata.record_id,
             metadata.version_id,
             metadata.source_id,
@@ -323,6 +324,57 @@ class MemoryRetrievalService:
             metadata.subject_key,
             metadata.record_kind,
         )
+        return self._with_current_content(hit)
+
+    def _with_current_content(self, hit: MemoryHit) -> MemoryHit:
+        """Attach a bounded summary of the current version for eligible records.
+
+        The canonical store's ``query`` returns metadata only.  A model can
+        only use a retrieved memory if the context contains some of its
+        content, so retrieval resolves the current version for safe, active,
+        non-sensitive records and puts a bounded plain-text summary into
+        ``safe_summary``.  Retrieval results still flow through the
+        Sensitivity Gate before any provider call.  Stores without version
+        lookups (or with a summary already supplied) are left unchanged.
+        """
+        if hit.safe_summary:
+            return hit
+        if hit.sensitivity is not SensitivityClass.NORMAL:
+            return hit
+        if hit.lifecycle in {LifecycleState.FORGOTTEN, LifecycleState.SUPERSEDED}:
+            return hit
+        list_versions = getattr(self._store, "list_versions", None)
+        if not callable(list_versions):
+            return hit
+        try:
+            result = list_versions(hit.record_id)
+        except Exception:
+            return hit
+        if not isinstance(result, Ok):
+            return hit
+        for version in result.value:
+            if str(getattr(version, "version_id", "")) != str(hit.version_id):
+                continue
+            payload = getattr(version, "encrypted_content", b"")
+            if isinstance(payload, (bytes, bytearray, memoryview)):
+                try:
+                    text = bytes(payload).decode("utf-8")
+                except UnicodeDecodeError:
+                    return hit
+            elif isinstance(payload, str):
+                text = payload
+            else:
+                return hit
+            text = " ".join(text.split())
+            if not text:
+                return hit
+            if len(text) > _MAX_SUMMARY_CHARS:
+                text = text[: _MAX_SUMMARY_CHARS - 1].rstrip() + "\u2026"
+            try:
+                return replace(hit, safe_summary=text)
+            except Exception:
+                return hit
+        return hit
 
 
 StoreRetrievalService = MemoryRetrievalService

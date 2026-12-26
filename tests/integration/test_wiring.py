@@ -91,6 +91,57 @@ def test_scripted_chat_keeps_history_per_session_without_persisting_it(tmp_path:
     assert not (tmp_path / "trace.sqlite3").exists()
 
 
+def test_completed_exchange_is_recalled_after_core_restart(tmp_path: Path) -> None:
+    store_path = tmp_path / "memory.sqlite3"
+    token = "memory-token"
+    scripted = ScriptedChatModel([text_reply("Noted."), text_reply("You like coffee.")])
+
+    first = build_core(
+        _settings(),
+        store_path=store_path,
+        token=token,
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(first, Err)
+    first_core = first.value
+    try:
+        with TestClient(first_core.app) as client:
+            response = client.post(
+                "/chat",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"session_id": "terminal-a", "message": "I like coffee"},
+            )
+            assert response.status_code == 200
+            assert json.loads(response.text.splitlines()[-1])["kind"] == "completed"
+    finally:
+        first_core.close()
+
+    restarted = build_core(
+        _settings(),
+        store_path=store_path,
+        token=token,
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(restarted, Err)
+    second_core = restarted.value
+    try:
+        with TestClient(second_core.app) as client:
+            response = client.post(
+                "/chat",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"session_id": "terminal-b", "message": "What do I like?"},
+            )
+            assert response.status_code == 200
+            assert json.loads(response.text.splitlines()[-1])["kind"] == "completed"
+        recall_messages = scripted.requests[-1].messages
+        system = next(message.content for message in recall_messages if message.role == "system")
+        assert "I like coffee" in system
+    finally:
+        second_core.close()
+
+
 def test_wiring_import_has_no_startup_io(monkeypatch) -> None:
     import mellow.bootstrap.wiring as wiring
 

@@ -235,6 +235,17 @@ All demonstrations are covered by the committed CP9 evaluation scenarios and the
 | O2/O3 benchmark measurements | Unavailable | All requested optional candidates unavailable offline (see above). |
 | SQLCipher comparative measurement | Unavailable | `pysqlcipher3` / `sqlcipher3` not importable (see O1 above). |
 
+## Post-CP11 product-path corrections
+
+Owner review of the running product found that permanent memory did not recall across restarts. Two defects in the real chat path (not covered by the original offline scenarios) were fixed and regression-tested:
+
+1. **Write path** (`ce9a9c2`) — the Reasoning Loop never called `MemoryService.complete_exchange()`, and the API chat handler never passed the CLI `session_id`. Completed non-private exchanges are now persisted after `Completed`, with memory-storage failures isolated from the reply. When no background extractor is configured, the user's turn is also stored directly as an active `owner` / `conversation` record so it is retrievable immediately.
+2. **Read path** — the canonical store's metadata query returns `safe_summary` empty by design, and retrieval never resolved the current version's content, so the model saw only generic record metadata. `MemoryRetrievalService` now attaches a bounded plain-text summary of the current version for active, non-sensitive records; the assembled context still passes through the Sensitivity Gate before any provider call.
+
+Regression gate after the corrections: architecture 6 kept / 0 broken, offline suite **1794 passed, 3 skipped, 10 deselected**, evaluation harness overall score 1.000 / verdict PASS. `tests/integration/test_wiring.py::test_completed_exchange_is_recalled_after_core_restart` drives the real API wiring: store "I like coffee", close and rebuild the Core Service on the same store, ask "What do I like?", and assert the recalled content is in the model's system context.
+
+Owner review is still pending; this evidence does not mark M02 accepted.
+
 ## Known limitations
 
 - Scale results are from fictional corpora on the Owner's laptop; they describe retrieval behaviour at size, not the Owner's real data distribution.
@@ -245,6 +256,6 @@ All demonstrations are covered by the committed CP9 evaluation scenarios and the
 
 ## Verdict
 
-CP11 task 12.1 is complete: architecture checks pass (6 kept, 0 broken), the full offline suite passes (1793 passed, 3 skipped, 10 deselected), all 12 correctness properties pass at ≥100 examples each, the offline evaluation harness passes (overall score 1.000, verdict PASS), O1 encryption benchmark evidence is committed with the application AES-GCM / Windows DPAPI selection, O2/O3 are recorded as unavailable (blocked_unqualified), and all seven acceptance demonstrations are covered by committed evaluation scenarios and property tests.
+CP11 task 12.1 is complete: architecture checks pass (6 kept, 0 broken), the full offline suite passes (1794 passed, 3 skipped, 10 deselected), all 12 correctness properties pass at ≥100 examples each, the offline evaluation harness passes (overall score 1.000, verdict PASS), O1 encryption benchmark evidence is committed with the application AES-GCM / Windows DPAPI selection, O2/O3 are recorded as unavailable (blocked_unqualified), and all seven acceptance demonstrations are covered by committed evaluation scenarios and property tests. Post-CP11 product-path corrections for restart recall are recorded above and covered by a wiring regression test.
 
 This evidence does **not** mark M02 accepted. The milestone is ready for Owner review; report **Owner review pending**.
