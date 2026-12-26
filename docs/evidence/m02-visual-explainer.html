@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mellow M02 Memory — Visual Explainer</title>
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --paper: #fffaf0;
+    --pencil: #5a3e36;
+    --accent: #6b4f8a;
+    --accent-light: #e8dcf0;
+    --green: #2e7d32;
+    --red: #c62828;
+    --blue: #1565c0;
+    --amber: #ef6c00;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: 'Comic Sans MS', 'Chalkboard SE', 'Segoe Print', cursive, sans-serif;
+    background: linear-gradient(135deg, #f5f3e8 0%, #e9dcc8 100%);
+    color: var(--ink);
+    margin: 0;
+    padding: 0;
+    line-height: 1.6;
+  }
+
+  .page {
+    max-width: 1000px;
+    margin: 40px auto;
+    background: var(--paper);
+    border: 4px solid var(--pencil);
+    border-radius: 20px;
+    box-shadow: 12px 12px 0px rgba(0,0,0,0.15);
+    padding: 40px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .page::before {
+    content: "";
+    position: absolute;
+    top: -60px; left: -60px;
+    width: 200px; height: 200px;
+    background: var(--accent-light);
+    border-radius: 50%;
+    z-index: 0;
+    opacity: 0.6;
+  }
+
+  h1 {
+    font-size: 3rem;
+    color: var(--accent);
+    border-bottom: 3px dashed var(--pencil);
+    padding-bottom: 10px;
+    margin-bottom: 30px;
+    transform: rotate(-1deg);
+    position: relative;
+    z-index: 1;
+  }
+
+  h2 {
+    font-size: 1.8rem;
+    color: var(--blue);
+    margin-top: 35px;
+    border-left: 6px solid var(--blue);
+    padding-left: 15px;
+    position: relative;
+    z-index: 1;
+  }
+
+  h3 {
+    font-size: 1.3rem;
+    color: var(--amber);
+    margin-top: 25px;
+    position: relative;
+    z-index: 1;
+  }
+
+  p, li {
+    font-size: 1.05rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .intro {
+    background: var(--accent-light);
+    border: 2px solid var(--accent);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 30px;
+    font-size: 1.1rem;
+    position: relative;
+    z-index: 1;
+    transform: rotate(0.5deg);
+  }
+
+  .feature-card {
+    background: #fff;
+    border: 2px solid var(--pencil);
+    border-radius: 14px;
+    padding: 20px;
+    margin: 15px 0;
+    position: relative;
+    z-index: 1;
+    transform: rotate(0.3deg);
+    box-shadow: 6px 6px 0px rgba(0,0,0,0.1);
+    transition: transform 0.2s;
+  }
+
+  .feature-card:hover {
+    transform: rotate(-0.3deg) scale(1.02);
+  }
+
+  .feature-card h4 {
+    margin-top: 0;
+    color: var(--green);
+    font-size: 1.25rem;
+  }
+
+  .status-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-weight: bold;
+    font-size: 0.9rem;
+    margin-left: 10px;
+  }
+
+  .status-pending { background: #fff3cd; color: #856404; border: 1px solid #ffd54f; }
+  .status-pass { background: #d4edda; color: #155724; border: 1px solid #28a745; }
+  .status-info { background: #d1ecf1; color: #0c5460; border: 1px solid #17a2b8; }
+
+  .step-box {
+    background: #f8f9fa;
+    border: 2px dashed var(--pencil);
+    border-radius: 12px;
+    padding: 20px;
+    margin: 20px 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .step-box code {
+    background: #e9ecef;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+    color: var(--blue);
+  }
+
+  .command {
+    background: #2d2d2d;
+    color: #f8f8f2;
+    padding: 15px;
+    border-radius: 8px;
+    font-family: 'Courier New', monospace;
+    margin: 10px 0;
+    overflow-x: auto;
+    border: 2px solid var(--pencil);
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 25px;
+    margin: 25px 0;
+  }
+
+  @media (max-width: 768px) {
+    .two-col { grid-template-columns: 1fr; }
+    .page { padding: 20px; margin: 20px; }
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    margin: 20px 0;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    background: #fff;
+    border: 2px solid var(--pencil);
+    border-radius: 10px;
+  }
+
+  th, td {
+    border: 1px solid var(--pencil);
+    padding: 12px;
+    text-align: left;
+  }
+
+  th { background: var(--accent-light); color: var(--ink); }
+
+  .tricky {
+    background: #fdecea;
+    border: 2px solid var(--red);
+    border-radius: 12px;
+    padding: 15px;
+    margin: 20px 0;
+  }
+
+  .footer {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 3px dashed var(--pencil);
+    font-size: 0.95rem;
+    color: var(--pencil);
+    position: relative;
+    z-index: 1;
+  }
+
+  .stamp {
+    display: inline-block;
+    border: 3px dashed var(--red);
+    color: var(--red);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 1.1rem;
+    margin-top: 10px;
+    transform: rotate(-3deg);
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <h1>🧠 Mellow M02 Memory</h1>
+  <p style="font-size:1.2rem;">A local-first AI assistant brain that remembers, protects, and forgets — on <b>your</b> computer.</p>
+
+  <div class="intro">
+    <strong>Status:</strong> <span class="status-badge status-pending">Owner review pending</span> — not yet accepted.<br>
+    <strong>Commit:</strong> <code>2699e4e</code> <b>checkpoint(m02): verify memory milestone</b><br>
+    <strong>Branch:</strong> <code>main</code> | <strong>Machine:</strong> Windows, CPython 3.14.7<br>
+    Everything below was verified <b>offline</b> with fictional data — no real credentials, no network, no personal data needed.
+  </div>
+
+  <h2>📋 What You Can Test Right Now (Step-by-Step)</h2>
+
+  <div class="step-box">
+    <h3>Step 1 — Open PowerShell</h3>
+    <div class="command">cd C:\Users\agraw\Music\House\house</div>
+  </div>
+
+  <div class="step-box">
+    <h3>Step 2 — Set Python path (Windows)</h3>
+    <div class="command">$env:PYTHONPATH="src;."</div>
+  </div>
+
+  <div class="step-box">
+    <h3>Step 3 — Run the full verification gate</h3>
+    <p>This runs architecture checks, all tests, all 12 memory property tests, and the offline evaluation harness.</p>
+    <div class="command">.venv\Scripts\python.exe -m mellow.verify</div>
+    <p><strong>Expected:</strong> <code>architecture: PASS</code> · <code>tests: PASS</code> · <code>evaluation: PASS</code></p>
+  </div>
+
+  <div class="step-box">
+    <h3>Step 4 — Run just the 12 memory properties</h3>
+    <div class="command">.venv\Scripts\python.exe -m pytest tests/property/backup/test_backup_round_trip.py tests/property/memory tests/property/privacy tests/property/profile tests/property/quota tests/property/retrieval -q --tb=short</div>
+    <p><strong>Expected:</strong> <code>12 passed</code></p>
+  </div>
+
+  <div class="step-box">
+    <h3>Step 5 — Run the full offline test suite</h3>
+    <div class="command">.venv\Scripts\python.exe -m pytest tests/unit tests/integration tests/property tests/contract -q --tb=short</div>
+    <p><strong>Expected:</strong> <code>1793 passed, 3 skipped, 10 deselected</code></p>
+  </div>
+
+  <h2>🔐 Sample Fictional Texts You Can Use</h2>
+  <p>These are safe, made-up strings — not real secrets. Use them when reviewing tests or evidence.</p>
+
+  <div class="two-col">
+    <div>
+      <h4>Memory / Recall (fictional)</h4>
+      <ul>
+        <li><code>fictional-memory-owner-likes-coffee</code></li>
+        <li><code>fictional-memory-owner-likes-tea</code></li>
+        <li><code>fictional-memory-owner-dislikes-rain</code></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Private Mode / Sensitivity (fictional secrets)</h4>
+      <ul>
+        <li><code>fictional-credential-0001</code></li>
+        <li><code>fictional-auth-material-0001</code></li>
+        <li><code>fictional-owner-id-0001</code></li>
+      </ul>
+    </div>
+    <div style="grid-column: 1 / -1;">
+      <h4>Topics (for pause/resume)</h4>
+      <ul>
+        <li><code>music</code></li>
+        <li><code>travel</code></li>
+        <li><code>work</code></li>
+        <li><code>food</code></li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>✨ What Mellow Can Do (Feature Tour)</h2>
+
+  <div class="two-col">
+    <div class="feature-card">
+      <h4>💾 Permanent Memory</h4>
+      <p>Things you tell Mellow are saved permanently and remembered across restarts. Records are append-only — nothing is overwritten.</p>
+    </div>
+    <div class="feature-card">
+      <h4>🔁 Version History</h4>
+      <p>If you correct a fact, the old version stays as history. You can inspect every version of a record.</p>
+    </div>
+    <div class="feature-card">
+      <h4>🗑️ Forgetting</h4>
+      <p>Ask Mellow to forget something and it won't appear in future answers. Unrelated memories stay untouched.</p>
+    </div>
+    <div class="feature-card">
+      <h4>🕵️ Private Mode</h4>
+      <p>A special mode where nothing you say is saved — no exchange, no record, no extraction job.</p>
+    </div>
+    <div class="feature-card">
+      <h4>🔒 Secret Safety</h4>
+      <p>Passwords, API keys, and IDs stay on your machine. A sensitivity gate blocks them from reaching cloud AI models.</p>
+    </div>
+    <div class="feature-card">
+      <h4>👤 Owner Profile</h4>
+      <p>Mellow builds a simple profile (identity, activities, likes, dislikes) from your shared memories.</p>
+    </div>
+    <div class="feature-card">
+      <h4>📌 Topic Controls</h4>
+      <p>Pause a topic so Mellow won't bring it up proactively, then resume it later. Records are kept, just hidden.</p>
+    </div>
+    <div class="feature-card">
+      <h4>🛡️ Encryption + Backup</h4>
+      <p>Memory is encrypted with AES-GCM (Windows DPAPI key). Verified backups can be restored into a temporary store.</p>
+    </div>
+    <div class="feature-card">
+      <h4>🔀 Offline Routing</h4>
+      <p>If the hosted AI is unavailable, Mellow routes to a local model and tells you when capability is reduced.</p>
+    </div>
+    <div class="feature-card">
+      <h4>🧪 100% Fictional Testing</h4>
+      <p>All tests use made-up data — no real keys, no `.env`, no network required.</p>
+    </div>
+  </div>
+
+  <h2>⚙️ How It's Built (Technical View)</h2>
+
+  <table>
+    <thead><tr><th>Layer</th><th>Responsibility</th></tr></thead>
+    <tbody>
+      <tr><td>Interfaces</td><td>HTTP API, Chat CLI, Trace CLI, launcher</td></tr>
+      <tr><td>Application</td><td>Reasoning Loop, context assembly</td></tr>
+      <tr><td>Domain</td><td>Memory types, retrieval, profile, topics, sensitivity, quota</td></tr>
+      <tr><td>Ports</td><td>Contracts for storage, encryption, backup, keys</td></tr>
+      <tr><td>Adapters</td><td>SQLite stores, AES-GCM encryption, Windows DPAPI</td></tr>
+      <tr><td>Shared</td><td>Types, errors, IDs, crypto primitives</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>Key guarantees:</strong></p>
+  <ul>
+    <li>Append-only storage with immutable version chains (no overwriting history)</li>
+    <li>Memory DB and Trace DB are separate files (<code>&lt;name&gt;.trace</code>)</li>
+    <li>Schema migration v1→v2 with automatic <code>.pre-v2.bak</code> backup</li>
+    <li>Quota ledger is content-free (no request text stored)</li>
+    <li>12 Hypothesis property tests (≥100 examples each) + 1793 offline tests</li>
+    <li>Import-layer rules enforced: 6 contracts kept, 0 broken</li>
+  </ul>
+
+  <h2>📊 Verification Results</h2>
+
+  <table>
+    <thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr><td>Architecture (import-linter)</td><td class="status-badge status-pass">PASS</td><td>6 contracts kept, 0 broken</td></tr>
+      <tr><td>Full offline test suite</td><td class="status-badge status-pass">PASS</td><td>1793 passed, 3 skipped, 10 deselected</td></tr>
+      <tr><td>12 memory correctness properties</td><td class="status-badge status-pass">PASS</td><td>≥100 Hypothesis examples each</td></tr>
+      <tr><td>Offline evaluation harness</td><td class="status-badge status-pass">PASS</td><td>Overall score 1.000, verdict PASS</td></tr>
+      <tr><td>O1 encryption benchmark</td><td class="status-badge status-pass">PASS</td><td>AES-GCM + Windows DPAPI selected</td></tr>
+      <tr><td>O2/O3 vector benchmark</td><td class="status-badge status-info">Info</td><td>All candidates unavailable offline</td></tr>
+    </tbody>
+  </table>
+
+  <div class="tricky">
+    <strong>⚠️ Important:</strong> This milestone is <b>not accepted yet</strong>. It is ready for your review. Once you've tested it, you can record acceptance in <code>docs/evidence/m02-acceptance.md</code>.
+  </div>
+
+  <div class="footer">
+    <p>Generated from real command output — no placeholders, no mocked results. <br>
+    Mellow M02 Memory — local-first, private by design, Owner-review ready.</p>
+    <div class="stamp">OWNER REVIEW PENDING — NOT ACCEPTED</div>
+  </div>
+</div>
+
+</body>
+</html>
