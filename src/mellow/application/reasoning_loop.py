@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import uuid
 from collections.abc import AsyncIterator, Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from typing import Any
 
 from mellow.application.context_assembler import ContextAssembler
@@ -20,7 +22,8 @@ from mellow.domain.time_context import TimeContext, TimeContextProvider
 from mellow.domain.tooling.registry import ToolRegistry
 from mellow.domain.trace.emitter import RequestTrace, TraceEmitter, trace_scope
 from mellow.domain.trace.events import EventKind
-from mellow.memory.types import MemoryQuery
+from mellow.memory.service import MemoryService
+from mellow.memory.types import Exchange, ExchangeId, MemoryQuery, SessionId
 from mellow.ports.chat_model import Completed as ModelCompleted
 from mellow.ports.chat_model import ErrorEvent, Message, TextDelta as ModelTextDelta, ToolCall, ToolCallEvent, ToolSpec as ModelToolSpec
 from mellow.ports.privacy import SensitivityDecision, SensitivityGate
@@ -120,6 +123,7 @@ class ReasoningLoop:
         max_tool_rounds: int = 5,
         trace_emitter: TraceEmitter | None = None,
         retrieval_service: RetrievalService | None = None,
+        memory_service: MemoryService | None = None,
         profile_provider: Callable[[], Iterable[SafeProfileSummary]] | None = None,
         sensitivity_gate: SensitivityGate | None = None,
     ) -> None:
@@ -132,6 +136,7 @@ class ReasoningLoop:
         self._max_tool_rounds = max_tool_rounds
         self._trace_emitter = trace_emitter
         self._retrieval_service = retrieval_service
+        self._memory_service = memory_service
         self._profile_provider = profile_provider
         self._sensitivity_gate = sensitivity_gate
 
@@ -255,6 +260,7 @@ class ReasoningLoop:
         available_tools: Iterable[Any] | None = None,
         request_id: str | None = None,
         trace_id: str | None = None,
+        session_id: SessionId | None = None,
         state: ConversationState | None = None,
         direct_topic: bool = False,
         topic_key: str | None = None,
@@ -269,6 +275,7 @@ class ReasoningLoop:
             async for event in self._handle(current, manifest=manifest, recent_turns=recent_turns,
                                             available_tools=available_tools, request_id=request_id,
                                             trace_id=operational_trace_id, state=state, trace=None,
+                                            session_id=session_id,
                                             direct_topic=direct_topic, topic_key=topic_key):
                 yield self._with_trace(event, effective_trace_id)
             return
@@ -276,6 +283,7 @@ class ReasoningLoop:
             async for event in self._handle(current, manifest=manifest, recent_turns=recent_turns,
                                             available_tools=available_tools, request_id=request_id,
                                             trace_id=operational_trace_id, state=state, trace=trace,
+                                            session_id=session_id,
                                             direct_topic=direct_topic, topic_key=topic_key):
                 yield self._with_trace(event, effective_trace_id)
 
@@ -290,6 +298,7 @@ class ReasoningLoop:
         trace_id: str,
         state: ConversationState | None,
         trace: RequestTrace | None,
+        session_id: SessionId | None,
         direct_topic: bool,
         topic_key: str | None,
     ) -> AsyncIterator[ReasoningEvent]:
@@ -413,6 +422,7 @@ class ReasoningLoop:
                 self._emit(trace, EventKind.REPLY_COMPLETED, {"finish_reason": finish_reason, "chars": len("".join(total_text)), "chunks": chunks})
                 yield Completed(finish_reason, len("".join(total_text)), chunks, reduced_capability=reduced_capability)
                 self._update_state(state, current, total_text)
+                self._persist_exchange(trace, session_id, current, total_text, captured)
                 return
 
             turns.append(Message("assistant", "".join(round_text), tool_calls=tuple(pending_calls)))
@@ -482,3 +492,40 @@ class ReasoningLoop:
             state.append(current)
             if text:
                 state.append(Message("assistant", "".join(text)))
+
+    def _persist_exchange(
+        self,
+        trace: RequestTrace | None,
+        session_id: SessionId | None,
+        current: Message,
+        total_text: list[str],
+        captured: Any,
+    ) -> None:
+        """Persist the completed exchange to durable memory (non-private only).
+
+        Storage failures never fail a completed reply.
+        """
+        if self._memory_service is None or session_id is None:
+            return
+        try:
+            created_at = captured.now_utc if hasattr(captured, "now_utc") else captured
+            if isinstance(created_at, Exception):
+                created_at = datetime.now(UTC)
+            exchange = Exchange(
+                exchange_id=ExchangeId(uuid.uuid4().hex),
+                session_id=session_id,
+                created_at=created_at,
+                user_turn=current.content,
+                assistant_turn="".join(total_text),
+                private_mode=False,
+                completed=True,
+                completed_at=created_at,
+            )
+            result = self._memory_service.complete_exchange(exchange)
+            if isinstance(result, Err):
+                self._emit(trace, EventKind.MEMORY_SENSITIVITY, {
+                    "category": "storage", "route": "local", "redacted": False,
+                })
+        except Exception:
+            # Memory storage must never fail a completed reply.
+            pass

@@ -25,7 +25,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from mellow.application.session import ConversationState
 from mellow.memory.errors import FailureCode, MemoryFailure
-from mellow.memory.types import CommandId, MemoryQuery
+from mellow.memory.types import CommandId, MemoryQuery, SessionId
 from mellow.ports.memory import ForgetSelector, ResetConfirmation
 from mellow.shared.errors import ConfigurationError, MellowError, ValidationError
 from mellow.shared.types import Err, Ok, Result
@@ -332,10 +332,16 @@ def create_app(
                     # conversation history and restarts start empty.
                     state = sessions.setdefault(parsed.session_id, ConversationState())
                     recent_turns = ()
-                handle_kwargs: dict[str, object] = {
-                    "manifest": _result_value(manifest_result),
-                    "recent_turns": recent_turns,
-                }
+                    handle_kwargs: dict[str, object] = {
+                        "manifest": _result_value(manifest_result),
+                        "recent_turns": recent_turns,
+                        "session_id": SessionId(parsed.session_id),
+                    }
+                else:
+                    handle_kwargs: dict[str, object] = {
+                        "manifest": _result_value(manifest_result),
+                        "recent_turns": recent_turns,
+                    }
                 if state is not None:
                     handle_kwargs["state"] = state
                 iterator = reasoning_loop.handle(parsed.message, **handle_kwargs)

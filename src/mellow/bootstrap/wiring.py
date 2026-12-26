@@ -257,6 +257,9 @@ def build_core(
     provider = ProviderLayer(
         {ModelTask.CHAT: chat_chain, ModelTask.EVALUATION: tuple()}, factory, now, ContextTraceRecorder()
     )
+    memory_service = MemoryService(
+        memory.value, now, sensitivity_gate=sensitivity_gate
+    )
     loop = ReasoningLoop(
         assembler,
         provider,
@@ -264,11 +267,9 @@ def build_core(
         time_context,
         trace_emitter=emitter,
         retrieval_service=retrieval,
+        memory_service=memory_service,
         profile_provider=profile_projector.safe_summaries,
         sensitivity_gate=sensitivity_gate,
-    )
-    memory_service = MemoryService(
-        memory.value, now, sensitivity_gate=sensitivity_gate
     )
     # Register memory controls after memory_service is created
     register_memory_controls(

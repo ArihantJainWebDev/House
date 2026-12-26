@@ -280,6 +280,13 @@ class MemoryService:
         if isinstance(stored, Err):
             return stored
 
+        # Also directly derive memory records from the exchange so the
+        # conversation is retrievable immediately, even without a background
+        # extractor worker.  When an extractor is configured, it owns record
+        # derivation; failures here are silent and never fail a reply.
+        if self._extractor is None:
+            self._append_records_from_exchange(exchange)
+
         queued = False
         queue_failure: FailureCode | None = None
         try:
@@ -308,6 +315,69 @@ class MemoryService:
                 queue_failure = queue_failure or FailureCode.EXTRACTION
         self._last_dispatch = ExtractionDispatch(queued, dispatched, queue_failure)
         return Ok(exchange.exchange_id)
+
+    def _append_records_from_exchange(self, exchange: Exchange) -> None:
+        """Create memory records directly from exchange content for immediate retrieval.
+
+        Storage or validation failures are silently ignored - they must never
+        fail a completed reply.  Private exchanges are skipped entirely.
+        """
+        from mellow.memory.types import (
+            LifecycleState,
+            MemoryRecord,
+            MemorySource,
+            MemoryVersion,
+            MemoryVersionId,
+            RecordId,
+            SensitivityClass,
+            SourceId,
+            TopicState,
+            VersionAuthor,
+        )
+
+        timestamp = exchange.created_at
+
+        def _make_record(role: str, content: str, author: VersionAuthor) -> None:
+            try:
+                rid = RecordId(f"rec-{exchange.exchange_id}-{role}")
+                sid = SourceId(f"src-{exchange.exchange_id}-{role}")
+                vid = MemoryVersionId(f"ver-{exchange.exchange_id}-{role}")
+                source = MemorySource(
+                    sid,
+                    SourceKind.EXCHANGE,
+                    timestamp,
+                    exchange_id=exchange.exchange_id,
+                    provenance_label="conversation exchange",
+                )
+                record = MemoryRecord(
+                    rid,
+                    "owner",
+                    "conversation",
+                    vid,
+                    sid,
+                    SensitivityClass.NORMAL,
+                    TopicState("general", False, sid, timestamp),
+                    timestamp,
+                    timestamp,
+                    lifecycle=LifecycleState.ACTIVE,
+                )
+                version = MemoryVersion(
+                    vid,
+                    rid,
+                    sid,
+                    f"digest-{exchange.exchange_id}-{role}",
+                    timestamp,
+                    content.encode("utf-8"),
+                    author=author,
+                )
+                self.append_record(record, source=source, version=version)
+            except Exception:
+                pass
+
+        # Remember what the user told us; the assistant's reply is context,
+        # not new user information to persist.
+        if exchange.user_turn:
+            _make_record("user", exchange.user_turn, VersionAuthor.OWNER)
 
     # ``complete`` is a small compatibility alias for callers that name the
     # operation after the request lifecycle rather than the stored object.

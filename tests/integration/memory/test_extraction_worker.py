@@ -337,6 +337,6 @@ def test_expired_encrypted_job_recovers_after_store_restart(store_path: Path) ->
         ).fetchone() == ("completed", None, None)
         assert restarted_backing.connection.execute(
             "SELECT COUNT(*) FROM memory_records"
-        ).fetchone() == (1,)
+        ).fetchone() == (2,)
     finally:
         restarted_backing.close()
