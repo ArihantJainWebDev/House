@@ -515,8 +515,8 @@ class ReasoningLoop:
                 exchange_id=ExchangeId(uuid.uuid4().hex),
                 session_id=session_id,
                 created_at=created_at,
-                user_turn=current.content,
-                assistant_turn="".join(total_text),
+                user_turn=self._exchange_text(current.content),
+                assistant_turn=self._exchange_text("".join(total_text)),
                 private_mode=False,
                 completed=True,
                 completed_at=created_at,
@@ -529,3 +529,14 @@ class ReasoningLoop:
         except Exception:
             # Memory storage must never fail a completed reply.
             pass
+
+    @staticmethod
+    def _exchange_text(text: str) -> str:
+        """Normalize a turn into the single-line text Exchange accepts.
+
+        Multi-line replies (markdown paragraphs, lists) are normal, while the
+        Exchange value deliberately rejects newlines and NUL bytes.  Collapsing
+        whitespace keeps the content readable and ensures persistence does not
+        silently fail for multi-line answers.
+        """
+        return " ".join(str(text).replace("\x00", " ").split())

@@ -94,7 +94,11 @@ def test_scripted_chat_keeps_history_per_session_without_persisting_it(tmp_path:
 def test_completed_exchange_is_recalled_after_core_restart(tmp_path: Path) -> None:
     store_path = tmp_path / "memory.sqlite3"
     token = "memory-token"
-    scripted = ScriptedChatModel([text_reply("Noted."), text_reply("You like coffee.")])
+    # A realistic model answer is multi-line; Exchange rejects raw newlines,
+    # so persistence must normalize it instead of silently dropping the turn.
+    scripted = ScriptedChatModel(
+        [text_reply("Noted.\n\nI will remember that."), text_reply("You like coffee.")]
+    )
 
     first = build_core(
         _settings(),

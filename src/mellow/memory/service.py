@@ -375,9 +375,22 @@ class MemoryService:
                 pass
 
         # Remember what the user told us; the assistant's reply is context,
-        # not new user information to persist.
-        if exchange.user_turn:
+        # not new user information to persist.  Questions are not facts, so
+        # they are kept in the exchange only.
+        if exchange.user_turn and self._rememberable_turn(exchange.user_turn):
             _make_record("user", exchange.user_turn, VersionAuthor.OWNER)
+
+    @staticmethod
+    def _rememberable_turn(turn: str) -> bool:
+        text = turn.strip()
+        if not text or "?" in text:
+            return False
+        first = text.casefold().split()[0]
+        return first not in {
+            "what", "who", "where", "when", "why", "how",
+            "do", "does", "did", "can", "could", "would", "should",
+            "is", "are", "am", "was", "were", "have", "has", "had", "will",
+        }
 
     # ``complete`` is a small compatibility alias for callers that name the
     # operation after the request lifecycle rather than the stored object.
