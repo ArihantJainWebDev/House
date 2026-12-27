@@ -33,6 +33,12 @@ DEFAULT_RETRIEVAL_BUDGET = 4096
 DEFAULT_BENCHMARK_SIZES = (1_000, 100_000, 1_000_000)
 DEFAULT_SENSITIVITY_CATEGORIES = ("credentials", "authentication", "private_identifiers")
 DEFAULT_QUOTA_THRESHOLDS = {"groq": 0.8, "openrouter": 0.8, "nvidia": 0.8}
+DEFAULT_M03_ANNOUNCEMENTS = True
+DEFAULT_M03_SELF_CONTEXT_BUDGET = 512
+DEFAULT_M03_WEAKNESS_DISCLOSURE = True
+DEFAULT_M03_FEEDBACK_PAYLOAD_LIMIT = 500
+DEFAULT_M03_DERIVATION_RULES = ("preference_value", "retrieval_rank_weight", "tool_selection_rule")
+DEFAULT_M03_GATE_POLICY = "reject_on_any_group_below_baseline"
 
 _MASK = "Secret(***)"
 _KNOWN_KEYS = (
@@ -59,6 +65,12 @@ _KNOWN_KEYS = (
     "MELLOW_SENSITIVITY_CATEGORIES",
     "MELLOW_PROVIDER_QUOTA_THRESHOLDS",
     "MELLOW_LOCAL_MODEL_FALLBACK",
+    "MELLOW_ANNOUNCEMENTS",
+    "MELLOW_SELF_CONTEXT_BUDGET",
+    "MELLOW_WEAKNESS_DISCLOSURE",
+    "MELLOW_FEEDBACK_PAYLOAD_LIMIT",
+    "MELLOW_DERIVATION_RULES",
+    "MELLOW_LEARNED_CHANGE_GATE_POLICY",
 )
 
 
@@ -125,6 +137,12 @@ class Settings:
     sensitivity_categories: tuple[str, ...] = DEFAULT_SENSITIVITY_CATEGORIES
     provider_quota_thresholds: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_QUOTA_THRESHOLDS))
     local_model_fallback: ModelRef | None = None
+    self_awareness_announcements: bool = DEFAULT_M03_ANNOUNCEMENTS
+    self_context_budget: int = DEFAULT_M03_SELF_CONTEXT_BUDGET
+    weakness_disclosure: bool = DEFAULT_M03_WEAKNESS_DISCLOSURE
+    feedback_payload_limit: int = DEFAULT_M03_FEEDBACK_PAYLOAD_LIMIT
+    derivation_rules: tuple[str, ...] = DEFAULT_M03_DERIVATION_RULES
+    learned_change_gate_policy: str = DEFAULT_M03_GATE_POLICY
 
     # Compatibility names make the settings vocabulary explicit at call sites
     # without duplicating state in the dataclass.
@@ -441,6 +459,39 @@ def _parse_backup_schedule(raw: str) -> Result[str, ConfigurationError]:
     return Ok(value)
 
 
+def _parse_bool(name: str, raw: str, default: bool) -> Result[bool, ConfigurationError]:
+    if not raw:
+        return Ok(default)
+    lowered = raw.strip().casefold()
+    if lowered in {"1", "true", "yes", "on"}:
+        return Ok(True)
+    if lowered in {"0", "false", "no", "off"}:
+        return Ok(False)
+    return _fail(f"{name} must be a boolean value (true/false)")
+
+
+def _parse_identifier_list(
+    name: str, raw: str, default: tuple[str, ...], *, max_length: int = 64
+) -> Result[tuple[str, ...], ConfigurationError]:
+    if not raw:
+        return Ok(default)
+    values = [part.strip() for part in raw.split(",")]
+    seen: set[str] = set()
+    for value in values:
+        if not value or len(value) > max_length or value.casefold() in seen:
+            return _fail(f"{name} must be a comma-separated list of unique safe identifiers")
+        seen.add(value.casefold())
+    return Ok(tuple(values))
+
+
+def _parse_gate_policy(raw: str) -> Result[str, ConfigurationError]:
+    if not raw:
+        return Ok(DEFAULT_M03_GATE_POLICY)
+    if raw not in {"reject_on_any_group_below_baseline", "warn_only"}:
+        return _fail("MELLOW_LEARNED_CHANGE_GATE_POLICY must be a known gate policy")
+    return Ok(raw)
+
+
 def _parse_local_fallback(raw: str) -> Result[ModelRef | None, ConfigurationError]:
     if not raw:
         return Ok(None)
@@ -542,6 +593,38 @@ def load_settings(
     local_fallback = _parse_local_fallback(get("MELLOW_LOCAL_MODEL_FALLBACK"))
     if isinstance(local_fallback, Err):
         return local_fallback
+    m03_announcements = _parse_bool("MELLOW_ANNOUNCEMENTS", get("MELLOW_ANNOUNCEMENTS"), DEFAULT_M03_ANNOUNCEMENTS)
+    if isinstance(m03_announcements, Err):
+        return m03_announcements
+    self_context_budget = _parse_positive_int(
+        "MELLOW_SELF_CONTEXT_BUDGET",
+        get("MELLOW_SELF_CONTEXT_BUDGET"),
+        DEFAULT_M03_SELF_CONTEXT_BUDGET,
+        maximum=100_000,
+    )
+    if isinstance(self_context_budget, Err):
+        return self_context_budget
+    weakness_disclosure = _parse_bool(
+        "MELLOW_WEAKNESS_DISCLOSURE", get("MELLOW_WEAKNESS_DISCLOSURE"), DEFAULT_M03_WEAKNESS_DISCLOSURE
+    )
+    if isinstance(weakness_disclosure, Err):
+        return weakness_disclosure
+    feedback_payload_limit = _parse_positive_int(
+        "MELLOW_FEEDBACK_PAYLOAD_LIMIT",
+        get("MELLOW_FEEDBACK_PAYLOAD_LIMIT"),
+        DEFAULT_M03_FEEDBACK_PAYLOAD_LIMIT,
+        maximum=10_000,
+    )
+    if isinstance(feedback_payload_limit, Err):
+        return feedback_payload_limit
+    derivation_rules = _parse_identifier_list(
+        "MELLOW_DERIVATION_RULES", get("MELLOW_DERIVATION_RULES"), DEFAULT_M03_DERIVATION_RULES
+    )
+    if isinstance(derivation_rules, Err):
+        return derivation_rules
+    gate_policy = _parse_gate_policy(get("MELLOW_LEARNED_CHANGE_GATE_POLICY"))
+    if isinstance(gate_policy, Err):
+        return gate_policy
 
     return Ok(
         Settings(
@@ -565,6 +648,12 @@ def load_settings(
             sensitivity_categories=sensitivity_categories.value,
             provider_quota_thresholds=quota_thresholds.value,
             local_model_fallback=local_fallback.value,
+            self_awareness_announcements=m03_announcements.value,
+            self_context_budget=self_context_budget.value,
+            weakness_disclosure=weakness_disclosure.value,
+            feedback_payload_limit=feedback_payload_limit.value,
+            derivation_rules=derivation_rules.value,
+            learned_change_gate_policy=gate_policy.value,
         )
     )
 
