@@ -234,8 +234,8 @@
   <p style="font-size:1.2rem;">A local-first AI assistant brain that remembers, protects, and forgets — on <b>your</b> computer.</p>
 
   <div class="intro">
-    <strong>Status:</strong> <span class="status-badge status-pending">Owner review pending</span> — not yet accepted.<br>
-    <strong>Commit:</strong> <code>2699e4e</code> <b>checkpoint(m02): verify memory milestone</b><br>
+    <strong>Status:</strong> <span class="status-badge status-pass">Owner-accepted 2026-12-27</span> — accepted by the Owner after live recall verification.<br>
+    <strong>Commit:</strong> <code>02e5370</code> (accepted code) / <code>89fd66d</code> (acceptance record) on <code>main</code><br>
     <strong>Branch:</strong> <code>main</code> | <strong>Machine:</strong> Windows, CPython 3.14.7<br>
     Everything below was verified <b>offline</b> with fictional data — no real credentials, no network, no personal data needed.
   </div>
@@ -377,7 +377,7 @@
     <thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead>
     <tbody>
       <tr><td>Architecture (import-linter)</td><td class="status-badge status-pass">PASS</td><td>6 contracts kept, 0 broken</td></tr>
-      <tr><td>Full offline test suite</td><td class="status-badge status-pass">PASS</td><td>1793 passed, 3 skipped, 10 deselected</td></tr>
+      <tr><td>Full offline test suite</td><td class="status-badge status-pass">PASS</td><td>1823 passed, 3 skipped, 10 deselected (final gate after post-CP11 corrections)</td></tr>
       <tr><td>12 memory correctness properties</td><td class="status-badge status-pass">PASS</td><td>≥100 Hypothesis examples each</td></tr>
       <tr><td>Offline evaluation harness</td><td class="status-badge status-pass">PASS</td><td>Overall score 1.000, verdict PASS</td></tr>
       <tr><td>O1 encryption benchmark</td><td class="status-badge status-pass">PASS</td><td>AES-GCM + Windows DPAPI selected</td></tr>
@@ -386,13 +386,13 @@
   </table>
 
   <div class="tricky">
-    <strong>⚠️ Important:</strong> This milestone is <b>not accepted yet</strong>. It is ready for your review. Once you've tested it, you can record acceptance in <code>docs/evidence/m02-acceptance.md</code>.
+    <strong>Accepted:</strong> The Owner accepted M02 Memory on <b>2026-12-27</b> (&quot;Yep works nicely now&quot; / &quot;I think its accepted,&quot;). The acceptance record is in <code>docs/evidence/m02-acceptance.md</code>.
   </div>
 
   <div class="footer">
     <p>Generated from real command output — no placeholders, no mocked results. <br>
-    Mellow M02 Memory — local-first, private by design, Owner-review ready.</p>
-    <div class="stamp">OWNER REVIEW PENDING — NOT ACCEPTED</div>
+    Mellow M02 Memory — local-first, private by design, Owner-accepted 2026-12-27.</p>
+    <div class="stamp">OWNER-ACCEPTED — 2026-12-27</div>
   </div>
 </div>
 

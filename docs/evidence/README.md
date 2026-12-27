@@ -78,7 +78,7 @@ What this checkpoint demonstrates. What it does **not** demonstrate. Not an acce
 | [m02-cp8-controls-api](m02-cp8-controls-api.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; memory controls API and registered tools |
 | [m02-cp9-evaluation](m02-cp9-evaluation.md) | 2026-12-24 | pushed `cfeed47` | Agent-verified; M02 evaluation scenarios, report card, acceptance evidence integration |
 | [m02-cp10-properties](m02-cp10-properties.md) | 2026-12-24 | `cfeed47` `checkpoint(m02): verify memory correctness properties` | Agent-verified; all 12 correctness properties pass at ≥100 examples each; not Owner-accepted |
-| [m02-acceptance](m02-acceptance.md) | 2026-12-24 | pending CP11 commit | Agent-verified; clean install gate, full offline suite, all 12 properties, evaluation harness, O1/O2/O3 benchmark evidence, acceptance demonstrations; **Owner review pending** |
+| [m02-acceptance](m02-acceptance.md) | 2026-12-24; accepted 2026-12-27 | `89fd66d` (accepted code `02e5370`) | **Owner-accepted 2026-12-27** ("Yep works nicely now" / "I think its accepted,"); agent-verified clean install gate, final offline suite (1823 passed, 3 skipped, 10 deselected), all 12 properties, evaluation harness, O1/O2/O3 benchmark evidence, acceptance demonstrations, and post-CP11 product-path corrections |
 
 ## CP5 repeated-message recovery note
 

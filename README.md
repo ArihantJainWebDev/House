@@ -12,7 +12,7 @@
 
 Mellow is a local-first AI assistant foundation. It uses one Core Service, one Reasoning Loop, a replaceable OpenAI-compatible provider layer, and a second terminal that shows how each reply was produced.
 
-> **Current status:** M01 Brain is Owner-accepted and merged to [`main`](https://github.com/ArihantJainWebDev/House/tree/main). M02 Memory is implemented and verified locally (architecture, tests, all 12 correctness properties, evaluation harness, benchmark and acceptance evidence) and is **ready for Owner review**; it is not yet accepted.
+> **Current status:** M01 Brain and M02 Memory are Owner-accepted and merged to [`main`](https://github.com/ArihantJainWebDev/House/tree/main). M02 Memory was accepted by the Owner on 2026-12-27. The M03 Self-Awareness specification (requirements, design, tasks) is authored; implementation has not started.
 
 ## M01 at a glance
 
@@ -139,16 +139,17 @@ Mellow currently reports:
 | --- | --- |
 | `capability_status` | Available |
 | `screen_observation` | Unavailable: not implemented |
-| Permanent memory | Implemented in M02 (Owner review pending) |
+| Permanent memory | Available (M02, Owner-accepted 2026-12-27) |
+| Self-awareness, personality records and feedback learning | Specified in M03, not implemented |
 | Dashboard | Not implemented |
 | Voice and avatar | Not implemented |
 | External actions | Not implemented |
 
 Mellow should never claim to see the Owner's screen or perform actions that are not registered capabilities.
 
-## What M01 does not include
+## What Mellow does not include yet
 
-- Permanent memory across restarts
+- Self-awareness, personality records, and feedback learning (M03 spec authored, not implemented)
 - A dashboard or web UI
 - Screen vision or screenshot capture
 - An avatar or desktop overlay
@@ -170,16 +171,16 @@ The final M01 offline gate passed with:
 
 See the full [acceptance report](docs/evidence/m01-acceptance.md), [engineering decisions](docs/decisions/), and [evidence index](docs/evidence/README.md).
 
-M02 Memory offline verification (CP11, not yet Owner-accepted):
+M02 Memory offline verification (final gate after post-CP11 corrections; **Owner-accepted 2026-12-27**):
 
 - Architecture: **6 contracts kept, 0 broken**
-- Tests: **1793 passed, 3 skipped, 10 deselected**
+- Tests: **1823 passed, 3 skipped, 10 deselected**
 - Correctness properties: **12 properties passed, ≥100 examples each**
 - Evaluation harness: **overall score 1.000, verdict PASS** (all six M02 groups pass)
 - O1 encryption benchmark: **application AES-GCM / Windows DPAPI selected** (SQLCipher unavailable)
 - O2/O3 benchmark: **blocked_unqualified** (all candidates unavailable offline)
 
-See [M02 acceptance evidence](docs/evidence/m02-acceptance.md) and [M02 CP10 properties](docs/evidence/m02-cp10-properties.md).
+See [M02 acceptance evidence](docs/evidence/m02-acceptance.md) and [M02 CP10 properties](docs/evidence/m02-cp10-properties.md). The initial CP11 run recorded 1793 passed before the post-CP11 product-path corrections; the final gate recorded 1823 passed.
 
 ## Project structure
 
@@ -203,7 +204,8 @@ House/
 ## Roadmap
 
 - **M01 Brain:** accepted and merged
-- **M02 Memory:** implemented and verified locally — permanent memory, versioning, private mode, retrieval, encryption, backups, and offline behavior; **Owner review pending**
+- **M02 Memory:** Owner-accepted 2026-12-27 and merged — permanent memory, versioning, private mode, retrieval, encryption, backups, and offline behavior
+- **M03 Self-Awareness:** specification authored (requirements, design, tasks); implementation not started
 - **Later:** dashboard, vision, voice, avatar, and permissioned external actions
 
 ## License

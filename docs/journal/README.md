@@ -735,3 +735,36 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 **Known limitations:** One Starlette/httpx deprecation warning remains in the offline suite. The Owner must still perform the manual two-terminal acceptance test; m01 is not accepted by this engineering closeout.
 
 **Commit:** `b1285cb` on `milestone/m01-brain`; pushed: no (Owner review is required before the milestone checkpoint push).
+
+## 2026-12-27 — M02 Owner acceptance and M03 spec authoring — Acceptance recorded, docs updated, m03-self-awareness specified
+
+**Session goal:** Record the Owner's M02 acceptance consistently across all status documents, then author the `m03-self-awareness` child specification (requirements, design, tasks) without starting implementation.
+
+**Tasks attempted:** None from a child spec for the docs phase. M02 acceptance was recorded earlier in `docs/evidence/m02-acceptance.md` and pushed as `89fd66d`; this session propagated that acceptance to the documents that still said "Owner review pending".
+
+**What was built:**
+
+- `README.md` — current status, capability table, verification counts (final gate 1823 passed), roadmap: M02 now Owner-accepted 2026-12-27; M03 marked as specification-authored, not implemented.
+- `docs/evidence/README.md` — the `m02-acceptance` index row now names the Owner acceptance, the final gate counts, and commits `02e5370` / `89fd66d`.
+- `docs/evidence/m02-visual-explainer.html` — status badge, commit line, test counts, notice box, and footer stamp now state Owner-accepted 2026-12-27.
+- `.kiro/specs/mellow-platform/tasks.md` — milestone 1 and milestone 2 checkboxes checked; both milestones have dated Owner acceptance records (`docs/evidence/m01-acceptance.md`, `docs/evidence/m02-acceptance.md`), per the file's own rule.
+- `.kiro/specs/m03-self-awareness/` — new child specification: `requirements.md` (child Requirements 1–5 traced to parent Requirements 20–24 / F23–F28), `design.md` (Self Model extension, Learning Engine, ports, data models, 10 correctness properties), `tasks.md` (50 tasks, CP0–CP10 checkpoint map, requirement-to-task map, dependency graph), `.config.kiro`, and `tasks.meta.json`.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `git log --oneline -12` | local | HEAD `89fd66d` on `main`; working tree clean before this session's edits |
+| Documentation-only session | local | No code or test files changed; no gate re-run required |
+
+**Evaluation:** Not run. Documentation and specification authoring only; the last recorded gate remains architecture 6 kept / 0 broken, tests 1823 passed, 3 skipped, 10 deselected, evaluation 1.000 PASS (M02 acceptance record).
+
+**Bugs found:** None. One documentation inconsistency was found and fixed: `docs/evidence/README.md` and the visual explainer still described M02 as "Owner review pending" after the acceptance was recorded in `m02-acceptance.md`.
+
+**Decisions:** No new Decision Record. The m03 child spec inherits the parent design without contradicting it; no new dependencies are introduced by the spec.
+
+**Assumptions still unverified:** The m03 specification is authored but unbuilt; every claim inside it is a plan, not a verified capability. M03 implementation has not started and awaits Owner instruction.
+
+**Known limitations:** M02's known limitations (recorded in its acceptance record) are unchanged by this session. The m03 spec's checkpoint plan will need its own evidence as tasks execute.
+
+**Commit:** `docs(m03): record m02 acceptance in docs and author m03 self-awareness spec` on `main` (this commit). Pushed: yes.

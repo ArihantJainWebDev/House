@@ -8,14 +8,14 @@ Each milestone names the child spec, the features it delivers (F-ids from the pa
 
 ## Tasks
 
-- [ ] 1. Milestone m01-brain — the brain wakes up
+- [x] 1. Milestone m01-brain — the brain wakes up
   - Author and build the `m01-brain` child specification.
   - Delivers F1–F11: build pipeline and epoch-style evaluation, clean architecture and decision records, honest status, free-model provider layer with fallback, streaming chat, live trace terminal, self-manifest, one-brain tool routing, self-health, time awareness.
   - Also establishes the shared foundation: repository scaffold, steering files, decision-record log, ports, SQLite bootstrap, trace stream, test and eval harness.
   - Demonstration: two terminals open; chat streams a reply from a free model; the trace shows the full decision path; Mellow states accurately what he can and cannot do from his generated manifest; an eval run prints the report card and a forced regression fails the build.
   - _Requirements: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10_
 
-- [ ] 2. Milestone m02-memory — he remembers you
+- [x] 2. Milestone m02-memory — he remembers you
   - Author and build the `m02-memory` child specification.
   - Delivers F12–F22: permanent versioned memory, data control and private mode, encryption at rest, backup and restore, recall at any scale, secrets-stay-local gate, Owner profile, pause a topic, import from earlier Mellow versions, quota tracking, offline mode.
   - Resolves open decisions O1 (encryption), O2 (vector index), O3 (embedding model) by measurement on the Owner's laptop.
