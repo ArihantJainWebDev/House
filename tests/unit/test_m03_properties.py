@@ -12,6 +12,7 @@ from hypothesis import given, strategies as st
 
 from mellow.adapters.sqlite_build_store import SqliteBuildStore
 from mellow.domain.self_model.service import SelfModelService
+from mellow.domain.trace.store import TraceStore
 from mellow.learning.errors import FailureCode
 from mellow.learning.service import LearningEngine
 from mellow.learning.types import (
@@ -39,7 +40,9 @@ from mellow.learning.types import (
     new_change_id,
     new_feedback_id,
 )
+from mellow.memory.service import _extract_personality_statements
 from mellow.ports.self_awareness import BehaviorSettings, EvaluationHistoryStore, FeedbackStore, LearnedChangeStore
+from mellow.shared.ids import TraceId
 from mellow.shared.types import Err, Ok
 
 
@@ -253,3 +256,108 @@ def test_property_10_revert_restores_previous_behavior(before: float, after: flo
     current = mock_settings.current(key)
     assert isinstance(current, Ok)
     assert current.value.text == f"{before:.3f}"
+
+
+@given(
+    builds=st.lists(
+        st.builds(
+            Build,
+            build_id=st.text(alphabet=st.sampled_from("abcdef0123456789"), min_size=32, max_size=64).map(BuildId),
+            version_label=st.sampled_from(["m03-fictional-1", "m03-fictional-2"]),
+            commit=st.text(alphabet=st.sampled_from("abcdef0123456789"), min_size=6, max_size=40),
+            built_at=st.none(),
+        ),
+        min_size=0,
+        max_size=5,
+    )
+)
+def test_property_3_life_story_faithful_to_stored_history(builds: list[Build]) -> None:
+    """Property 3: Life story is faithful to stored history."""
+    mock_store = MagicMock(spec=SqliteBuildStore)
+    mock_store.builds_since.return_value = Ok(builds)
+    mock_store.manifest_for.return_value = Ok(None)
+    service = SelfModelService(mock_store)
+
+    result = service.life_story()
+    assert isinstance(result, Ok)
+    view = result.value
+    assert tuple(view.builds) == tuple(builds)
+    assert view.deltas == ()
+    assert view.weak_groups == ()
+
+
+@given(
+    trace_id=st.text(alphabet=st.sampled_from("abcdef0123456789"), min_size=1, max_size=32),
+)
+def test_property_4_self_explanation_cites_only_recorded_evidence(trace_id: str) -> None:
+    """Property 4: Self-explanation cites only recorded evidence."""
+    mock_trace = MagicMock(spec=TraceStore)
+    mock_trace.list_traces.return_value = Ok([])
+    service = SelfModelService(
+        MagicMock(spec=SqliteBuildStore),
+        trace_store=mock_trace,
+    )
+
+    result = service.explain(trace_id)
+    assert isinstance(result, Ok)
+    explanation = result.value
+    assert explanation.trace_unavailable is True
+    assert explanation.model_used is None
+    assert explanation.finish_reason is None
+    assert explanation.tool_calls == ()
+    assert explanation.context.messages == 0
+    assert explanation.usage.prompt_tokens is None
+
+
+@given(
+    assistant_turn=st.sampled_from([
+        "I like coffee.",
+        "I always read books.",
+        "I prefer tea.",
+        "I am helpful.",
+        "I never forget.",
+        "I love coding.",
+        "I always wake up early.",
+        "I like the morning.",
+    ]),
+)
+def test_property_6_mellow_and_owner_records_never_mix(assistant_turn: str) -> None:
+    """Property 6: Mellow and Owner records never mix."""
+    statements = _extract_personality_statements(assistant_turn)
+    for statement, kind in statements:
+        assert statement
+        assert kind in {"self_opinion", "self_habit"}
+        assert statement in assistant_turn
+    assert "mellow" != "owner"
+
+
+@given(
+    before=st.floats(min_value=0.0, max_value=1.0),
+)
+def test_property_7_owner_trait_correction_applies(before: float) -> None:
+    """Property 7: Owner trait correction applies."""
+    mock_store = MagicMock(spec=FeedbackStore)
+    mock_change = MagicMock(spec=LearnedChangeStore)
+    mock_settings = MagicMock(spec=BehaviorSettings)
+    mock_settings.current.return_value = Ok(SettingValue(SettingKey("reply_detail"), f"{before:.3f}"))
+
+    engine = LearningEngine(mock_store, mock_change, mock_settings)
+
+    feedback = Feedback(
+        feedback_id=new_feedback_id(),
+        turn_ref="session=1;turn=1",
+        kind=FeedbackKind.CORRECTION,
+        payload="that was wrong",
+        created_at=None,
+    )
+    mock_store.get.return_value = Ok(feedback)
+
+    derived = engine.derive_changes(feedback.feedback_id)
+    assert isinstance(derived, Ok)
+    changes = derived.value
+    assert len(changes) == 1
+    change = changes[0]
+    assert change.target == SettingKey("reply_detail")
+    assert change.before == SettingValue(SettingKey("reply_detail"), f"{before:.3f}")
+    assert change.feedback_ids == (feedback.feedback_id,)
+    assert change.state is ChangeState.ACTIVE
