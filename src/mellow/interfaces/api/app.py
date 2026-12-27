@@ -402,7 +402,9 @@ def create_app(
                         "record_kind": hit.record_kind,
                         "relevance_score": hit.relevance_score,
                         "created_at": hit.created_at.isoformat(),
-                        "safe_summary": hit.safe_summary,
+                        "safe_summary": memory_service.inspection_safe_summary(
+                            inspection
+                        ),
                     },
                     "source": {
                         "source_id": str(source.source_id),

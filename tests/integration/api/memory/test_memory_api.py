@@ -195,6 +195,7 @@ class TestMemoryInspect:
         data = response.json()
         assert data["count"] == 1
         assert data["inspections"][0]["hit"]["subject_key"] == "test_subject"
+        assert data["inspections"][0]["hit"]["safe_summary"] == "updated content"
 
     def test_inspect_with_limit(self, client: TestClient, populated_store: SqliteMemoryStore):
         response = client.post("/memory/inspect", json={"limit": 1}, headers={"Authorization": "Bearer test-token"})

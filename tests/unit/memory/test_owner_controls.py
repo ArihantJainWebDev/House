@@ -24,7 +24,10 @@ from mellow.memory.types import (
     TopicState,
     VersionAuthor,
 )
+from mellow.domain.tooling.registry import ToolRegistry
+from mellow.features.memory_controls.tool import register as register_memory_controls
 from mellow.ports.memory import ForgetSelector, ResetConfirmation
+from mellow.ports.tool import ToolContext, ToolStatus
 from mellow.shared.types import Err, Ok
 
 AT = datetime(2025, 1, 1, 12, 0, tzinfo=UTC)
@@ -81,6 +84,47 @@ def test_inspection_selects_by_subject_source_and_historical_version(store_path:
             assert len(result.value) == 1
             assert result.value[0].source.source_id == SourceId("source-1")
             assert [item.version_id for item in result.value[0].versions] == [MemoryVersionId("version-1")]
+    finally:
+        store.close()
+
+
+def test_memory_control_tools_invoke_real_service_paths(store_path: Path) -> None:
+    import asyncio
+
+    store = open_store(store_path)
+    try:
+        seed_record(store)
+        service = MemoryService(store, FixedClock())
+        registry = ToolRegistry()
+        register_memory_controls(registry, service)
+        context = ToolContext("request-1", "trace-1")
+
+        inspected = asyncio.run(
+            registry.invoke("memory_inspect", {"limit": 10}, context)
+        )
+        assert inspected.status is ToolStatus.OK
+        assert inspected.data is not None
+        assert inspected.data["count"] == 1
+        summary = inspected.data["inspections"][0]["hit"]["safe_summary"]
+        assert summary == "encrypted-fictional-memory"
+
+        forgotten = asyncio.run(
+            registry.invoke("memory_forget", {"query": "fictional-memory"}, context)
+        )
+        assert forgotten.status is ToolStatus.OK
+        assert forgotten.data == {"forgotten": True, "count": 1}
+        assert isinstance(service.inspect(limit=10), Ok)
+        assert service.inspect(limit=10).value[0].hit.lifecycle.value == "forgotten"
+
+        reset = asyncio.run(
+            registry.invoke(
+                "memory_reset",
+                {"confirmed": True, "store_reference": "sqlite:other-store"},
+                context,
+            )
+        )
+        assert reset.status is ToolStatus.ERROR
+        assert reset.error_code == "memory_conflict"
     finally:
         store.close()
 

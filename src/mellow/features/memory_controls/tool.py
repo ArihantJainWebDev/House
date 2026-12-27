@@ -32,6 +32,7 @@ from mellow.ports.health import HealthStatus
 from mellow.ports.tool import PermissionCategory, ToolContext, ToolResult
 from mellow.profile.projector import ProfileProjector
 from mellow.quota.accounting import QuotaAccountant
+from mellow.shared.types import Err
 
 
 _NAME = "memory_controls"
@@ -165,7 +166,9 @@ class _InspectMemoryTool:
                         "record_kind": hit.record_kind,
                         "relevance_score": hit.relevance_score,
                         "created_at": hit.created_at.isoformat(),
-                        "safe_summary": hit.safe_summary,
+                        "safe_summary": self._memory_service.inspection_safe_summary(
+                            inspection
+                        ),
                     },
                     "source": {
                         "source_id": str(source.source_id),

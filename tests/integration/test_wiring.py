@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 
 from mellow.bootstrap.settings import Settings
 from mellow.bootstrap.wiring import build_core
-from mellow.adapters.provider_fake import ScriptedChatModel, text_reply
+from mellow.adapters.provider_fake import ScriptedChatModel, text_reply, tool_call_reply
 from mellow.interfaces.launcher import launch
 from mellow.shared.types import Err, Ok
 
@@ -169,6 +169,54 @@ def test_wiring_exposes_memory_controls_to_chat_model(tmp_path: Path) -> None:
         )
         offered = {tool.name for tool in scripted.requests[0].tools}
         assert {"memory_forget", "memory_inspect", "private_mode"} <= offered
+    finally:
+        core.close()
+
+
+def test_chat_memory_inspect_tool_round_succeeds_with_content_summary(tmp_path: Path) -> None:
+    scripted = ScriptedChatModel(
+        [
+            text_reply("Noted."),
+            tool_call_reply("call-inspect", "memory_inspect", '{"limit": 10}'),
+            text_reply("You like coffee."),
+        ]
+    )
+    result = build_core(
+        _settings(),
+        store_path=tmp_path / "inspect.sqlite3",
+        token="inspect-token",
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(result, Err)
+    core = result.value
+    try:
+        with TestClient(core.app) as client:
+            headers = {"Authorization": "Bearer inspect-token"}
+            stored = client.post(
+                "/chat",
+                headers=headers,
+                json={"session_id": "terminal-a", "message": "I like coffee"},
+            )
+            assert stored.status_code == 200
+            asked = client.post(
+                "/chat",
+                headers=headers,
+                json={"session_id": "terminal-a", "message": "What do I like?"},
+            )
+            assert asked.status_code == 200
+            events = [json.loads(line) for line in asked.text.splitlines()]
+            assert events[-1]["kind"] == "completed"
+            assert "".join(item.get("text", "") for item in events) == "You like coffee."
+        assert len(scripted.requests) == 3
+        tool_message = next(
+            message for message in scripted.requests[2].messages if message.role == "tool"
+        )
+        payload = json.loads(tool_message.content)
+        assert payload["status"] == "ok"
+        assert payload["error_code"] is None
+        inspections = payload["data"]["inspections"]
+        assert inspections[0]["hit"]["safe_summary"] == "I like coffee"
     finally:
         core.close()
 

@@ -644,6 +644,42 @@ class MemoryService:
 
     inspect_records = inspect
 
+    @staticmethod
+    def inspection_safe_summary(inspection: MemoryInspection) -> str:
+        """Render a bounded current-content summary for an Owner inspection.
+
+        The canonical inspection value remains metadata-only.  Owner-facing
+        control surfaces (the API and the memory_inspect tool) call this helper
+        to show what a record contains.  Forgotten, superseded, and non-normal
+        records keep an empty summary so inspection cannot resurrect content
+        that recall must exclude.
+        """
+        hit = inspection.hit
+        if hit.safe_summary:
+            return hit.safe_summary
+        if hit.sensitivity is not SensitivityClass.NORMAL:
+            return ""
+        if hit.lifecycle in {LifecycleState.FORGOTTEN, LifecycleState.SUPERSEDED}:
+            return ""
+        for version in inspection.versions:
+            if str(version.version_id) != str(hit.version_id):
+                continue
+            payload = getattr(version, "encrypted_content", b"")
+            if isinstance(payload, (bytes, bytearray, memoryview)):
+                try:
+                    text = bytes(payload).decode("utf-8")
+                except UnicodeDecodeError:
+                    return ""
+            elif isinstance(payload, str):
+                text = payload
+            else:
+                return ""
+            summary = " ".join(text.split())
+            if len(summary) > 500:
+                summary = summary[:499].rstrip() + "\u2026"
+            return summary
+        return ""
+
     def forget_matching(self, text: str, *, limit: int = 10_000) -> Result[int, MemoryFailure]:
         """Forget active normal records whose current content contains ``text``.
 
