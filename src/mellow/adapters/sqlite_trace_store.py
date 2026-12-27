@@ -164,10 +164,12 @@ _V1_SQL: Final[tuple[str, ...]] = (
     )""",
 )
 
+_MIGRATION_NOTE: Final = """Known migrations, in order. ``builds`` and ``eval_*`` tables exist from v1."""
+
+
 MIGRATIONS: Final[tuple[Migration, ...]] = (
     Migration(version=1, name="initial trace, build and evaluation tables", sql=_V1_SQL),
 )
-"""Known migrations, in order. ``builds`` and ``eval_*`` tables exist for task 7.3; no API yet."""
 
 _CREATE_LOG = (
     "CREATE TABLE IF NOT EXISTS schema_migrations ("
@@ -379,6 +381,14 @@ class SqliteTraceStore:
     def backups(self) -> tuple[Path, ...]:
         """Backups made while opening (empty if none were needed). Never deleted automatically."""
         return self._backups
+
+    @property
+    def connection(self) -> sqlite3.Connection | None:
+        """The underlying SQLite connection, shared with the Build Store adapter.
+
+        Safe to use while the store is open; returns ``None`` after ``close()``.
+        """
+        return self._conn
 
     def close(self) -> None:
         """Close the connection. Safe to call twice; later calls return ``trace_store_closed``."""
