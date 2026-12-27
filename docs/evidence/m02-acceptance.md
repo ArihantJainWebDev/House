@@ -1,9 +1,9 @@
 # M02 Memory - Acceptance Evidence (CP11)
 
-- **Date:** 2026-12-24
+- **Date:** 2026-12-24 (CP11 evidence); Owner acceptance recorded 2026-12-27
 - **Milestone:** m02-memory
-- **Status:** Owner review pending (not accepted)
-- **Commit:** HEAD `cfeed47` on `main`; CP11 task 12.1 in progress
+- **Status:** Owner-accepted
+- **Commit:** HEAD `02e5370` on `main`; CP11 task 12.1 complete and post-CP11 corrections accepted
 - **Machine:** Windows (`win32`), CPython 3.14.7, virtualenv `.venv`
 - **Requirements covered:** child 12.1 -> Requirements 1.1, 1.2, 1.4, 1.6, 1.7, 2.1, 2.2, 2.3, 2.5, 2.6, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 5.2, 5.3, 5.4, 5.5, 6.1, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3, 8.1, 8.2, 8.3, 8.4
 
@@ -249,7 +249,15 @@ Owner review of the running product found that permanent memory did not recall a
 
 Regression gate after the corrections: architecture 6 kept / 0 broken, `mellow.verify` tests **1823 passed, 3 skipped, 10 deselected**, evaluation harness overall score 1.000 / verdict PASS. Wiring regression tests cover restart recall (`test_completed_exchange_is_recalled_after_core_restart`), manifest/tool exposure (`test_wiring_exposes_memory_controls_to_chat_model`), successful compact model tool rounds (`test_chat_memory_inspect_tool_round_succeeds_with_content_summary` and `test_chat_memory_profile_tool_round_uses_empty_args_and_compact_payload`), `Forget coffee` removing recalled content without a model call (`test_chat_forget_command_removes_memory_content_across_restart`), and Private Mode preventing persistence across restart (`test_chat_private_mode_prevents_persistence_across_restart`). Unit tests also cover bounded `memory_inspect` payloads and nullable tool-schema arguments.
 
-Owner review is still pending; this evidence does not mark M02 accepted.
+The Owner accepted M02 on 2026-12-27; see Owner acceptance below.
+
+## Owner acceptance
+
+- **Date:** 2026-12-27
+- **Verdict:** Accept
+- **Owner's words:** "Yep works nicely now" / "I think its accepted,"
+- **What was confirmed:** After restarting Mellow on commit `02e5370`, the Owner confirmed the live "What do I like?" recall path works nicely, including recalling a newly stored preference across restart.
+- **Scope:** Owner accepts M02 Memory with the post-CP11 product-path corrections recorded above and the known limitations listed below. The earlier "Owner review pending" wording in this record describes the state before this acceptance.
 
 ## Known limitations
 
@@ -257,10 +265,10 @@ Owner review is still pending; this evidence does not mark M02 accepted.
 - Sensitivity classification is imperfect; custom fields or unusual phrasing can escape detection. The gate fails closed; pause and deletion controls remain the backstop.
 - Local models are small (12 GB laptop, 6 GB RTX 3050); local extraction/classification/vision/embedding quality is bounded by that hardware.
 - Free hosted tiers are rate-limited and non-deterministic; offline evaluation uses scripted fakes.
-- The checkpoint does not mark M02 accepted; Owner review remains pending.
+- Owner accepted M02 on 2026-12-27; acceptance records the Owner's judgment and does not remove these limitations.
 
 ## Verdict
 
 CP11 task 12.1 is complete: architecture checks pass (6 kept, 0 broken), the full offline suite passes (1794 passed, 3 skipped, 10 deselected), all 12 correctness properties pass at ≥100 examples each, the offline evaluation harness passes (overall score 1.000, verdict PASS), O1 encryption benchmark evidence is committed with the application AES-GCM / Windows DPAPI selection, O2/O3 are recorded as unavailable (blocked_unqualified), and all seven acceptance demonstrations are covered by committed evaluation scenarios and property tests. Post-CP11 product-path corrections for restart recall are recorded above and covered by a wiring regression test.
 
-This evidence does **not** mark M02 accepted. The milestone is ready for Owner review; report **Owner review pending**.
+**Owner-accepted (2026-12-27):** the Owner confirmed the live recall path after commit `02e5370` ("Yep works nicely now" / "I think its accepted,") and accepted M02 with the post-CP11 corrections and known limitations recorded above.
