@@ -25,6 +25,7 @@ class FakeTool:
             "nothing": {"type": "null"},
             "tags": {"type": "array", "items": {"type": "string", "maxLength": 4}, "maxItems": 2},
             "kind": {"type": "string", "enum": ["a", "b"]},
+            "note": {"type": ["string", "null"]},
         },
         "required": ["text"],
         "additionalProperties": False,
@@ -105,6 +106,9 @@ def test_duplicate_and_invalid_registration_are_typed() -> None:
         {"type": "object", "properties": {"x": {"type": "string", "description": "free"}}},
         {"type": "object", "required": ["missing"]},
         {"type": "object", "properties": {"x": {"type": "array", "items": {"type": "bogus"}}}},
+        {"type": "object", "properties": {"x": {"type": []}}},
+        {"type": "object", "properties": {"x": {"type": ["string", "string"]}}},
+        {"type": "object", "properties": {"x": {"type": ["string", "bogus"]}}},
         {"type": "object", "additionalProperties": "yes"},
     ],
 )
@@ -120,7 +124,7 @@ def test_all_validator_types_and_nested_values_dispatch(context: ToolContext) ->
         tool = FakeTool()
         registry = ToolRegistry()
         registry.register(tool)
-        result = await registry.invoke(tool.name, {"text": "hello", "count": 2, "enabled": False, "ratio": 1.0, "nothing": None, "tags": ["one"], "kind": "a"}, context)
+        result = await registry.invoke(tool.name, {"text": "hello", "count": 2, "enabled": False, "ratio": 1.0, "nothing": None, "tags": ["one"], "kind": "a", "note": None}, context)
         return tool, result
     tool, result = asyncio.run(exercise())
     assert result.status is ToolStatus.OK
@@ -128,6 +132,21 @@ def test_all_validator_types_and_nested_values_dispatch(context: ToolContext) ->
     assert isinstance(tool.calls[0][0], MappingProxyType)
     with pytest.raises(FrozenInstanceError):
         context.request_id = "other"  # type: ignore[misc]
+
+
+def test_nullable_union_type_accepts_either_member_and_rejects_others(context: ToolContext) -> None:
+    async def exercise(value):
+        tool = FakeTool()
+        registry = ToolRegistry()
+        registry.register(tool)
+        return await registry.invoke(tool.name, {"text": "hello", "note": value}, context)
+
+    assert asyncio.run(exercise("a note")).status is ToolStatus.OK
+    assert asyncio.run(exercise(None)).status is ToolStatus.OK
+    for rejected in (1, True, [], {}, ["nested"]):
+        result = asyncio.run(exercise(rejected))
+        assert result.status is ToolStatus.INVALID_ARGUMENTS
+        assert result.error_code == "invalid_arguments"
 
 
 @pytest.mark.parametrize(

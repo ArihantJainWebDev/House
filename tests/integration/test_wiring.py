@@ -216,7 +216,61 @@ def test_chat_memory_inspect_tool_round_succeeds_with_content_summary(tmp_path: 
         assert payload["status"] == "ok"
         assert payload["error_code"] is None
         inspections = payload["data"]["inspections"]
-        assert inspections[0]["hit"]["safe_summary"] == "I like coffee"
+        assert inspections[0]["safe_summary"] == "I like coffee"
+        # Tool results re-enter the model context; keep them compact enough
+        # that a recall turn stays within the free-tier token budget.
+        assert len(tool_message.content) < 500
+        assert "content_digest" not in tool_message.content
+        assert "versions" not in tool_message.content
+    finally:
+        core.close()
+
+
+def test_chat_memory_profile_tool_round_uses_empty_args_and_compact_payload(
+    tmp_path: Path,
+) -> None:
+    scripted = ScriptedChatModel(
+        [
+            text_reply("Noted."),
+            tool_call_reply("call-profile", "memory_profile", "{}"),
+            text_reply("You like coffee."),
+        ]
+    )
+    result = build_core(
+        _settings(),
+        store_path=tmp_path / "profile.sqlite3",
+        token="profile-token",
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(result, Err)
+    core = result.value
+    try:
+        with TestClient(core.app) as client:
+            headers = {"Authorization": "Bearer profile-token"}
+            stored = client.post(
+                "/chat",
+                headers=headers,
+                json={"session_id": "terminal-a", "message": "I like coffee"},
+            )
+            assert stored.status_code == 200
+            asked = client.post(
+                "/chat",
+                headers=headers,
+                json={"session_id": "terminal-a", "message": "What do I like?"},
+            )
+            assert asked.status_code == 200
+            events = [json.loads(line) for line in asked.text.splitlines()]
+            assert events[-1]["kind"] == "completed"
+        assert len(scripted.requests) == 3
+        tool_message = next(
+            message for message in scripted.requests[2].messages if message.role == "tool"
+        )
+        payload = json.loads(tool_message.content)
+        assert payload["status"] == "ok"
+        assert payload["error_code"] is None
+        assert "supporting_record_ids" not in tool_message.content
+        assert len(tool_message.content) < 400
     finally:
         core.close()
 

@@ -116,17 +116,21 @@ class _MemoryControlsTool:
 
 class _InspectMemoryTool:
     name = "memory_inspect"
-    description = "Inspect memory records with optional filters"
+    description = (
+        "Diagnostic inspection of stored memory records with optional filters. "
+        "Do not call this to answer ordinary questions about what the Owner "
+        "likes or remembers: relevant memories are already included in context."
+    )
     permission = PermissionCategory.READ_LOCAL
     schema = {
         "type": "object",
         "properties": {
-            "subject_key": {"type": "string"},
-            "source_id": {"type": "string"},
-            "version_id": {"type": "string"},
-            "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
-            "include_forgotten": {"type": "boolean"},
-            "direct_question": {"type": "boolean"},
+            "subject_key": {"type": ["string", "null"]},
+            "source_id": {"type": ["string", "null"]},
+            "version_id": {"type": ["string", "null"]},
+            "limit": {"type": ["integer", "null"], "minimum": 1, "maximum": 10},
+            "include_forgotten": {"type": ["boolean", "null"]},
+            "direct_question": {"type": ["boolean", "null"]},
         },
         "required": [],
         "additionalProperties": False,
@@ -141,13 +145,28 @@ class _InspectMemoryTool:
     async def invoke(self, args: Mapping[str, object], context: ToolContext) -> ToolResult:
         del context
         try:
+            requested_limit = args.get("limit")
+            if requested_limit is None:
+                requested_limit = 10
+            if (
+                isinstance(requested_limit, int)
+                and not isinstance(requested_limit, bool)
+                and requested_limit > 10
+            ):
+                requested_limit = 10
+            include_forgotten = args.get("include_forgotten")
+            if include_forgotten is None:
+                include_forgotten = False
+            direct_question = args.get("direct_question")
+            if direct_question is None:
+                direct_question = True
             query = MemoryQuery(
                 subject_key=args.get("subject_key"),
                 source_id=args.get("source_id"),
                 version_id=args.get("version_id"),
-                limit=args.get("limit", 20),
-                include_forgotten=args.get("include_forgotten", True),
-                direct_question=args.get("direct_question", True),
+                limit=requested_limit,
+                include_forgotten=include_forgotten,
+                direct_question=direct_question,
             )
             result = self._memory_service.inspect(query)
             if isinstance(result, Err):
@@ -155,39 +174,15 @@ class _InspectMemoryTool:
             inspections = []
             for inspection in result.value:
                 hit = inspection.hit
-                source = inspection.source
-                versions = inspection.versions
+                summary = self._memory_service.inspection_safe_summary(inspection)
+                if len(summary) > 160:
+                    summary = summary[:159].rstrip() + "\u2026"
                 inspections.append({
-                    "hit": {
-                        "record_id": str(hit.record_id),
-                        "version_id": str(hit.version_id),
-                        "source_id": str(hit.source_id),
-                        "subject_key": hit.subject_key,
-                        "record_kind": hit.record_kind,
-                        "relevance_score": hit.relevance_score,
-                        "created_at": hit.created_at.isoformat(),
-                        "safe_summary": self._memory_service.inspection_safe_summary(
-                            inspection
-                        ),
-                    },
-                    "source": {
-                        "source_id": str(source.source_id),
-                        "source_kind": source.source_kind.value,
-                        "provenance_label": source.provenance_label,
-                        "created_at": source.created_at.isoformat(),
-                    },
-                    "versions": [
-                        {
-                            "version_id": str(v.version_id),
-                            "record_id": str(v.record_id),
-                            "content_digest": v.content_digest,
-                            "supersedes_id": str(v.supersedes_id) if v.supersedes_id else None,
-                            "source_id": str(v.source_id),
-                            "author": v.author.value,
-                            "created_at": v.created_at.isoformat(),
-                        }
-                        for v in versions
-                    ],
+                    "record_id": str(hit.record_id),
+                    "safe_summary": summary,
+                    "record_kind": hit.record_kind,
+                    "subject_key": hit.subject_key,
+                    "lifecycle": hit.lifecycle.value,
                 })
             return ToolResult.ok({"inspections": inspections, "count": len(inspections)})
         except MemoryFailure as e:
@@ -207,11 +202,11 @@ class _ForgetMemoryTool:
     schema = {
         "type": "object",
         "properties": {
-            "query": {"type": "string"},
-            "subject_key": {"type": "string"},
-            "source_id": {"type": "string"},
-            "record_id": {"type": "string"},
-            "version_id": {"type": "string"},
+            "query": {"type": ["string", "null"]},
+            "subject_key": {"type": ["string", "null"]},
+            "source_id": {"type": ["string", "null"]},
+            "record_id": {"type": ["string", "null"]},
+            "version_id": {"type": ["string", "null"]},
         },
         "required": [],
         "additionalProperties": False,
@@ -321,7 +316,7 @@ class _PrivateModeTool:
         "type": "object",
         "properties": {
             "session_id": {"type": "string"},
-            "active": {"type": "boolean"},
+            "active": {"type": ["boolean", "null"]},
         },
         "required": ["session_id"],
         "additionalProperties": False,
@@ -352,13 +347,15 @@ class _PrivateModeTool:
 
 class _ProfileTool:
     name = "memory_profile"
-    description = "Inspect the Owner profile derived from memory records"
+    description = (
+        "Inspect the derived Owner profile only for an explicit profile request. "
+        "Do not call this to answer ordinary questions about what the Owner "
+        "likes or remembers: the profile is already included in context."
+    )
     permission = PermissionCategory.READ_LOCAL
     schema = {
         "type": "object",
-        "properties": {
-            "field": {"type": "string"},
-        },
+        "properties": {},
         "required": [],
         "additionalProperties": False,
     }
@@ -382,10 +379,10 @@ class _ProfileTool:
                     {
                         "field_name": s.field_name,
                         "summary": s.summary,
-                        "supporting_record_ids": [str(r) for r in s.supporting_record_ids],
                     }
                     for s in summaries
-                ]
+                ],
+                "count": len(summaries),
             })
         except Exception as e:
             return ToolResult.error("internal_error")
@@ -401,7 +398,7 @@ class _TopicTool:
             "topic_key": {"type": "string"},
             "command_id": {"type": "string"},
             "action": {"type": "string"},
-            "provenance_label": {"type": "string"},
+            "provenance_label": {"type": ["string", "null"]},
         },
         "required": ["topic_key", "command_id", "action"],
         "additionalProperties": False,
@@ -418,7 +415,7 @@ class _TopicTool:
         topic_key = args.get("topic_key")
         command_id_str = args.get("command_id")
         action = args.get("action")
-        provenance = args.get("provenance_label", "owner topic action")
+        provenance = args.get("provenance_label") or "owner topic action"
 
         if not isinstance(topic_key, str) or not isinstance(command_id_str, str) or action not in {"pause", "resume", "status"}:
             return ToolResult.error("validation")

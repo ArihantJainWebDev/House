@@ -122,6 +122,22 @@ def _schema_error(message: str) -> RegistryError:
     return RegistryError(f"schema is invalid: {message}")
 
 
+def _schema_type_names(schema_type: object) -> tuple[str, ...] | None:
+    if isinstance(schema_type, str):
+        names = (schema_type,)
+    elif (
+        isinstance(schema_type, (list, tuple))
+        and 1 <= len(schema_type) <= len(_SCHEMA_TYPES)
+        and all(isinstance(item, str) for item in schema_type)
+    ):
+        names = tuple(schema_type)
+    else:
+        return None
+    if len(set(names)) != len(names) or any(name not in _SCHEMA_TYPES for name in names):
+        return None
+    return names
+
+
 def _validate_schema(schema: object, *, root: bool = False, depth: int = 0) -> None:
     if not isinstance(schema, Mapping):
         raise _schema_error("must be an object")
@@ -132,10 +148,10 @@ def _validate_schema(schema: object, *, root: bool = False, depth: int = 0) -> N
     if any(not isinstance(key, str) or key not in _SCHEMA_KEYS for key in schema):
         raise _schema_error("contains an unsupported keyword")
 
-    schema_type = schema.get("type")
-    if not isinstance(schema_type, str) or schema_type not in _SCHEMA_TYPES:
-        raise _schema_error("type must be one supported value")
-    if root and schema_type != "object":
+    type_names = _schema_type_names(schema.get("type"))
+    if type_names is None:
+        raise _schema_error("type must be one supported value or a non-empty list of supported values")
+    if root and type_names != ("object",):
         raise _schema_error("root type must be object")
 
     if "enum" in schema:
@@ -156,7 +172,7 @@ def _validate_schema(schema: object, *, root: bool = False, depth: int = 0) -> N
         if low in schema and high in schema and schema[low] > schema[high]:
             raise _schema_error(f"{low} cannot exceed {high}")
 
-    if schema_type == "object":
+    if "object" in type_names:
         properties = schema.get("properties", {})
         if not isinstance(properties, Mapping) or any(not isinstance(key, str) for key in properties):
             raise _schema_error("properties must be an object")
@@ -175,27 +191,32 @@ def _validate_schema(schema: object, *, root: bool = False, depth: int = 0) -> N
     elif "properties" in schema or "required" in schema or "additionalProperties" in schema:
         raise _schema_error("object keywords require type object")
 
-    if schema_type == "array" and "items" in schema:
+    if "array" in type_names and "items" in schema:
         _validate_schema(schema["items"], depth=depth + 1)
     elif "items" in schema:
         raise _schema_error("items requires type array")
 
 
-def _type_matches(value: object, type_name: str) -> bool:
-    return {
-        "object": isinstance(value, Mapping),
-        "string": isinstance(value, str),
-        "number": isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value),
-        "integer": _is_integer(value),
-        "boolean": isinstance(value, bool),
-        "array": isinstance(value, (list, tuple)),
-        "null": value is None,
-    }[type_name]
+def _type_matches(value: object, type_names: object) -> bool:
+    names = (type_names,) if isinstance(type_names, str) else type_names
+    if not isinstance(names, (list, tuple)):
+        return False
+    return any(
+        {
+            "object": isinstance(value, Mapping),
+            "string": isinstance(value, str),
+            "number": isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value),
+            "integer": _is_integer(value),
+            "boolean": isinstance(value, bool),
+            "array": isinstance(value, (list, tuple)),
+            "null": value is None,
+        }[type_name]
+        for type_name in names
+    )
 
 
 def _matches(value: object, schema: Mapping[str, object]) -> bool:
-    type_name = schema["type"]
-    if not _type_matches(value, type_name):
+    if not _type_matches(value, schema["type"]):
         return False
     if "enum" in schema and not any(value == item and type(value) is type(item) for item in schema["enum"]):
         return False
