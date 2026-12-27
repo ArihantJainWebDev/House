@@ -28,10 +28,12 @@ from mellow.memory.types import (
     MemoryRecord,
     MemorySource,
     MemoryVersion,
+    MemoryVersionId,
     RecordId,
     SourceId,
     SourceKind,
     TopicState,
+    VersionAuthor,
     normalize_topic_key,
 )
 from mellow.ports.memory import (
@@ -60,6 +62,97 @@ class ExtractionDispatch:
 def _default_job_id(exchange_id: ExchangeId) -> ExtractionJobId:
     digest = hashlib.sha256(str(exchange_id).encode("utf-8")).hexdigest()[:32]
     return ExtractionJobId(f"job-{digest}")
+
+
+def _personality_patterns() -> tuple[tuple[str, str], ...]:
+    """Patterns that indicate a stable self-statement (opinion or habit).
+
+    Each entry is (pattern, record_kind).  Matching is case-insensitive and
+    uses simple substring matching for deterministic fictional-data behavior.
+    """
+    return (
+        ("i like ", "self_opinion"),
+        ("i love ", "self_opinion"),
+        ("i prefer ", "self_opinion"),
+        ("i always ", "self_habit"),
+        ("i never ", "self_habit"),
+        ("i am ", "self_opinion"),
+        ("i'm ", "self_opinion"),
+    )
+
+
+def _extract_personality_statements(text: str) -> tuple[tuple[str, str], ...]:
+    """Extract self-statements from fictional exchange text.
+
+    Returns ((statement, kind), ...) tuples.  Matching is deterministic and
+    content-free (no secrets, no personal data).
+    """
+    if not isinstance(text, str) or not text:
+        return ()
+    lowered = text.casefold()
+    statements: list[tuple[str, str]] = []
+    for pattern, kind in _personality_patterns():
+        start = 0
+        while True:
+            idx = lowered.find(pattern, start)
+            if idx == -1:
+                break
+            end = lowered.find(".", idx)
+            if end == -1:
+                end = len(lowered)
+            statement = text[idx:end].strip()
+            if statement:
+                statements.append((statement, kind))
+            start = idx + len(pattern)
+    return tuple(statements)
+
+
+def _create_mellow_record(
+    statement: str,
+    record_kind: str,
+    exchange: Exchange,
+) -> tuple[MemoryRecord, MemoryVersion, MemorySource] | None:
+    """Create one Mellow-subject Memory Record from a self-statement.
+
+    Returns None when the statement cannot be turned into a valid record.
+    """
+    try:
+        stamp = exchange.created_at
+        suffix = f"{abs(hash(statement)) % 10_000_000:08d}"
+        rid = RecordId(f"rec-mellow-{exchange.exchange_id}-{suffix}")
+        sid = SourceId(f"src-mellow-{exchange.exchange_id}-{suffix}")
+        vid = MemoryVersionId(f"ver-mellow-{exchange.exchange_id}-{suffix}")
+        source = MemorySource(
+            sid,
+            SourceKind.EXCHANGE,
+            stamp,
+            exchange_id=exchange.exchange_id,
+            provenance_label="conversation exchange",
+        )
+        record = MemoryRecord(
+            rid,
+            "mellow",
+            record_kind,
+            vid,
+            sid,
+            SensitivityClass.NORMAL,
+            TopicState("general", False, sid, stamp),
+            stamp,
+            stamp,
+            lifecycle=LifecycleState.ACTIVE,
+        )
+        version = MemoryVersion(
+            vid,
+            rid,
+            sid,
+            f"digest-mellow-{suffix}",
+            stamp,
+            statement.encode("utf-8"),
+            author=VersionAuthor.SYSTEM,
+        )
+        return record, version, source
+    except Exception:  # noqa: BLE001 - invalid record is skipped
+        return None
 
 
 class MemoryService:
@@ -872,6 +965,22 @@ class MemoryService:
                     return result
                 return Err(MemoryFailure(FailureCode.EXTRACTION, detail=result.error))
             appended += 1
+        # Personality capture: stable self-statements from the assistant turn
+        # become Mellow-subject Memory Records (subject "mellow"), kept separate
+        # from Owner records by the subject key.  Private Mode suppresses capture.
+        if not exchange.private_mode and not mode_active:
+            personality = _extract_personality_statements(exchange.assistant_turn)
+            for statement, kind in personality:
+                created = _create_mellow_record(statement, kind, exchange)
+                if created is None:
+                    continue
+                record, version, source = created
+                result = self.append_record(record, source=source, version=version)
+                if isinstance(result, Err):
+                    if result.error.failure_code is FailureCode.SENSITIVITY:
+                        return result
+                    return Err(MemoryFailure(FailureCode.EXTRACTION, detail=result.error))
+                appended += 1
         return Ok(appended)
 
 

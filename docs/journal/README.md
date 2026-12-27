@@ -869,3 +869,33 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 **Known limitations:** Build version/commit are placeholders. Weakness disclosure is for the latest run only.
 
 **Commit:** `checkpoint(m03): disclose weak areas from evaluation` on `main` (this commit). Pushed: yes.
+
+## 2026-12-27 — M03 CP4 — Mellow personality records — Checkpoint committed and pushed
+
+**Session goal:** Complete M03 CP4: personality capture, subject separation, Owner trait correction. Gate passed and checkpoint committed.
+
+**Tasks attempted:** 5.1–5.5 (all CP4 tasks).
+
+**What was built:**
+
+- `src/mellow/memory/service.py` — Extended `extract_exchange` with personality capture. After regular extraction completes, the assistant turn is scanned for stable self-statements (patterns like "I like", "I prefer", "I always", "I never", "I am", "I'm"). Each matching statement becomes a Mellow-subject Memory Record (subject key `mellow`, record kind `self_opinion` or `self_habit`) through `MemoryService.append_record`. Private Mode suppresses capture. Sensitivity Gate runs on statement content.
+- `tests/unit/test_m03_personality.py` — 6 tests covering personality capture, Private Mode suppression, subject separation, forgetting Mellow records, trait supersession.
+- `docs/evidence/m03-cp4-personality.md` — evidence record from real output.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `.venv\\Scripts\\mellow-verify.exe` | local | architecture `6 kept, 0 broken`; tests `1920 passed, 3 skipped, 10 deselected`; evaluation `OVERALL score 1.000 verdict PASS`; exit 0 |
+
+**Evaluation:** Full gate passed: architecture PASS, tests PASS, evaluation PASS.
+
+**Bugs found:** None new.
+
+**Decisions:** No new Decision Record. Personality capture uses deterministic substring matching on fictional data; a production extractor would use a Local Model classifier (deferred to the extractor port contract).
+
+**Assumptions still unverified:** CP4 is built and gate-passed but not Owner-reviewed. Personality capture is untested with real Owner conversations (only fictional data).
+
+**Known limitations:** Build version/commit are placeholders.
+
+**Commit:** `checkpoint(m03): add separated personality records` on `main` (this commit). Pushed: yes.
