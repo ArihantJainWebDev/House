@@ -20,7 +20,7 @@ from mellow.domain.providers.layer import ProviderLayer
 from mellow.domain.self_model.manifest import CapabilityManifest
 from mellow.domain.self_model.service import SelfModelService
 from mellow.domain.time_context import TimeContext, TimeContextProvider
-from mellow.learning.types import SelfExplanation
+from mellow.learning.types import SelfExplanation, WeakGroup
 from mellow.domain.tooling.registry import ToolRegistry
 from mellow.domain.trace.emitter import RequestTrace, TraceEmitter, trace_scope
 from mellow.domain.trace.events import EventKind
@@ -350,9 +350,16 @@ class ReasoningLoop:
                     explained = self._self_model.explain(None if explanation_request == "" else explanation_request)
                     if isinstance(explained, Ok):
                         explanation = explained.value
+            # Weakness awareness: inject groups scoring below baseline so the
+            # model can state uncertainty where it performs poorly (Requirement 3).
+            weakness: tuple[WeakGroup, ...] = ()
+            if self._self_model is not None:
+                weak_result = self._self_model.weakness_disclosure()
+                if isinstance(weak_result, Ok):
+                    weakness = weak_result.value
             context = self._assembler.assemble(manifest=manifest, time_context=captured, recent_turns=turns,
                                                current_message=current, profile=profile, memories=memories, tools=tools,
-                                               self_explanation=explanation)
+                                               self_explanation=explanation, weakness_disclosure=weakness)
             if isinstance(context, Err):
                 self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": context.error.code})
                 yield Failed(context.error.code, safe_message="The request context is invalid.")

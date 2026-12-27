@@ -835,3 +835,37 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 **Known limitations:** Build version/commit are placeholders. Weak-group data empty at CP2 (evaluation history wired at CP3).
 
 **Commit:** `checkpoint(m03): answer why from recorded traces` on `main` (this commit). Pushed: yes.
+
+## 2026-12-27 — M03 CP3 — Weakness awareness from evaluation — Checkpoint committed and pushed
+
+**Session goal:** Complete M03 CP3: weakness awareness from evaluation history. Gate passed and checkpoint committed.
+
+**Tasks attempted:** 4.1–4.5 (all CP3 tasks).
+
+**What was built:**
+
+- `src/mellow/adapters/sqlite_evaluation_history.py` — `SqliteEvaluationHistoryStore` adapter over the Trace Store's existing `eval_runs` and `eval_group_results` tables. Reads latest run id, per-group score/baseline tuples, runs since a timestamp. Typed `LearningFailure` errors; closed-connection safe.
+- `src/mellow/domain/self_model/service.py` — `weak_groups()` (compares latest run scores to baselines, returns below-target groups), `weakness_disclosure()` (same data for context injection), `life_story()` now includes weak groups.
+- `src/mellow/application/context_assembler.py` — `assemble()` accepts `weakness_disclosure` parameter; `_serialize_system` emits shape-only `weakness_disclosure` section in system context.
+- `src/mellow/application/reasoning_loop.py` — injects weakness disclosure into context assembly so the model can state uncertainty where it performs poorly.
+- `src/mellow/bootstrap/wiring.py` — `SqliteEvaluationHistoryStore` constructed and passed to `SelfModelService` before the ReasoningLoop.
+- Tests: `tests/unit/test_sqlite_evaluation_history.py`, `tests/unit/test_weakness_disclosure.py`, `tests/unit/test_context_assembler.py`, `tests/integration/test_m03_weakness_awareness.py` (32 new tests).
+- `docs/evidence/m03-cp3-weakness-awareness.md` — evidence record from real output.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `.venv\\Scripts\\mellow-verify.exe` | local | architecture `6 kept, 0 broken`; tests `1914 passed, 3 skipped, 10 deselected`; evaluation `OVERALL score 1.000 verdict PASS`; exit 0 |
+
+**Evaluation:** Full gate passed: architecture PASS, tests PASS, evaluation PASS.
+
+**Bugs found:** None new. One test fix: `_insert_eval_run` helper needed to insert a build row first due to the `eval_runs.build_id` foreign key to `builds.id`; `group_results` returns 3-tuples so dict construction was adjusted.
+
+**Decisions:** No new Decision Record. Weakness disclosure reads from the latest stored evaluation run only (windowed queries available via `runs_since()` but not yet wired into context injection).
+
+**Assumptions still unverified:** CP3 is built and gate-passed but not Owner-reviewed. Weakness awareness is untested with real Owner conversations (only fictional data).
+
+**Known limitations:** Build version/commit are placeholders. Weakness disclosure is for the latest run only.
+
+**Commit:** `checkpoint(m03): disclose weak areas from evaluation` on `main` (this commit). Pushed: yes.

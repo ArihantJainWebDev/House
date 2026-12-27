@@ -1,4 +1,4 @@
-"""M03 Self Model service: build history, manifest diffs, life story, and self-explanation.
+"""M03 Self Model service: build history, manifest diffs, life story, self-explanation, and weakness awareness.
 
 Builds on the existing m01 manifest module and the M03 Build Store port.  All
 methods degrade gracefully: store failures return an empty or partial view
@@ -12,7 +12,7 @@ from typing import Sequence
 
 from mellow.domain.trace.events import EventKind, TraceEvent
 from mellow.domain.trace.replay import replay_trace
-from mellow.domain.trace.store import TraceNotFound, TraceStore
+from mellow.domain.trace.store import TraceStore
 from mellow.learning.errors import FailureCode, LearningFailure
 from mellow.learning.types import (
     Build,
@@ -38,7 +38,7 @@ _EXPLAIN_MAX_TOOL_CALLS = 50
 
 
 class SelfModelService:
-    """View over build history, capability changes, and recorded traces.
+    """View over build history, capability changes, recorded traces, and evaluation weakness.
 
     Wraps a ``BuildStore``, an optional ``EvaluationHistoryStore``, and an
     optional ``TraceStore`` to assemble the life story view and to answer
@@ -94,9 +94,10 @@ class SelfModelService:
                     deltas.extend(diff.deltas)
                 previous_entries = entries
 
-            # Evaluation-aware weakness data is wired at CP3; CP1/CP2 return an
-            # empty weak-group set so the life story view is complete without it.
             weak_groups: tuple[WeakGroup, ...] = ()
+            weak_result = self.weak_groups()
+            if isinstance(weak_result, Ok):
+                weak_groups = weak_result.value
 
             return Ok(
                 LifeStoryView(
@@ -111,29 +112,44 @@ class SelfModelService:
     def weak_groups(self) -> Result[tuple[WeakGroup, ...], Exception]:
         """Scenario groups whose latest score is below their target.
 
-        Degrades to an empty tuple when evaluation history is unavailable.
+        Reads the latest evaluation run and compares each group's score with
+        its stored baseline.  Degrades to an empty tuple when evaluation
+        history is unavailable.
         """
         if self._eval_history is None:
             return Ok(())
         try:
-            result = self._eval_history.group_results("")
-            if isinstance(result, Err):
+            latest_result = self._eval_history.latest_run_id()
+            if isinstance(latest_result, Err) or latest_result.value is None:
                 return Ok(())
-            return Ok(
-                tuple(
-                    WeakGroup(
-                        group=name,
-                        score=score,
-                        target=target,
-                        run_id="",
-                        built_at=None,
+            run_id = latest_result.value
+            groups_result = self._eval_history.group_results(run_id)
+            if isinstance(groups_result, Err):
+                return Ok(())
+            weak: list[WeakGroup] = []
+            for group_name, score, baseline in groups_result.value:
+                if score < baseline:
+                    weak.append(
+                        WeakGroup(
+                            group=group_name,
+                            score=score,
+                            target=baseline,
+                            run_id=run_id,
+                            built_at=None,
+                        )
                     )
-                    for name, score, target in result.value
-                    if score < target
-                )
-            )
+            return Ok(tuple(weak))
         except Exception:  # noqa: BLE001 - degrade
             return Ok(())
+
+    def weakness_disclosure(self) -> Result[tuple[WeakGroup, ...], Exception]:
+        """Weakness data formatted for reply-context injection.
+
+        Identical to :meth:`weak_groups` but named for the context-assembler
+        caller.  Degrades to an empty tuple when evaluation history is
+        unavailable.
+        """
+        return self.weak_groups()
 
     def explain(self, trace_id: str | None = None) -> Result[SelfExplanation, Exception]:
         """Reconstruct why a past reply was produced, from its stored trace.
@@ -142,7 +158,7 @@ class SelfModelService:
         Returns ``trace_unavailable=True`` when no trace exists for the
         reference, so the caller can state the limit honestly instead of
         guessing.  Only shape data (counts, codes, durations, identifiers) is
-        included — never conversation text or secrets.
+        included -- never conversation text or secrets.
         """
         try:
             resolved = trace_id

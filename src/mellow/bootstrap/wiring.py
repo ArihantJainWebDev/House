@@ -258,10 +258,12 @@ def build_core(
     self_model: SelfModelService | None = None
     try:
         from mellow.adapters.sqlite_build_store import SqliteBuildStore
+        from mellow.adapters.sqlite_evaluation_history import SqliteEvaluationHistoryStore
         from mellow.domain.self_model.service import SelfModelService
 
         build_store = SqliteBuildStore(store.value.connection)
-        self_model = SelfModelService(build_store, trace_store=store.value)
+        eval_history = SqliteEvaluationHistoryStore(store.value.connection)
+        self_model = SelfModelService(build_store, evaluation_history_store=eval_history, trace_store=store.value)
     except Exception:
         self_model = None
     loop = ReasoningLoop(

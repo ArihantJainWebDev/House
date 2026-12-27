@@ -304,3 +304,27 @@ class TestSelfExplanationContext:
         assert "trace_unavailable" in system
         assert "true" in system
 
+    def test_weakness_disclosure_added_to_system(self) -> None:
+        from mellow.learning.types import WeakGroup
+
+        weak = WeakGroup(
+            group="memory_recall",
+            score=0.83,
+            target=1.0,
+            run_id="1",
+            built_at=None,
+        )
+        result = ContextAssembler("Mellow is a concise personal assistant.", 1000).assemble(
+            manifest=manifest(),
+            time_context=time_context(),
+            recent_turns=(),
+            current_message=Message("user", "question"),
+            weakness_disclosure=(weak,),
+        )
+        assert isinstance(result, Ok)
+        system = result.value.request.messages[0].content
+        assert "weakness_disclosure" in system
+        assert "memory_recall" in system
+        assert "0.83" in system
+        assert "1.0" in system
+

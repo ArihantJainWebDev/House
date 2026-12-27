@@ -14,7 +14,7 @@ from math import ceil
 
 from mellow.domain.self_model.manifest import CapabilityManifest
 from mellow.domain.time_context import TimeContext
-from mellow.learning.types import SelfExplanation
+from mellow.learning.types import SelfExplanation, WeakGroup
 from mellow.memory.types import LifecycleState, MemoryHit, ProfileProjection, SensitivityClass
 from mellow.profile.projector import SafeProfileSummary
 from mellow.ports.chat_model import Message, ModelRequest, ModelTask, ToolSpec
@@ -123,6 +123,7 @@ def _serialize_system(
     memories: Sequence[MemoryHit],
     service_status: str | None = None,
     self_explanation: SelfExplanation | None = None,
+    weakness_disclosure: Sequence[WeakGroup] | None = None,
 ) -> str:
     elapsed: float | None
     if time_context.elapsed_since_previous is None:
@@ -195,6 +196,17 @@ def _serialize_system(
                     for d in self_explanation.sensitivity
                 ]
         payload["self_explanation"] = explanation_payload
+    if weakness_disclosure:
+        # Shape-only weakness data: group names, scores, and targets.  No
+        # conversation text or secrets enter the model prompt (Decision 0007).
+        payload["weakness_disclosure"] = [
+            {
+                "group": weak.group,
+                "score": round(weak.score, 3),
+                "target": round(weak.target, 3),
+            }
+            for weak in weakness_disclosure
+        ]
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -284,6 +296,7 @@ class ContextAssembler:
         task: ModelTask = ModelTask.CHAT,
         reduced_capability: bool = False,
         self_explanation: SelfExplanation | None = None,
+        weakness_disclosure: Sequence[WeakGroup] | None = None,
     ) -> Result[AssembledContext, ValidationError]:
         """Assemble a request, retaining the newest prior turns that fit.
 
@@ -335,7 +348,7 @@ class ContextAssembler:
                     ),
                 )
             )
-            base_system = Message("system", _serialize_system(self._persona, manifest, time_context, profile_items, (), service_status, self_explanation=self_explanation))
+            base_system = Message("system", _serialize_system(self._persona, manifest, time_context, profile_items, (), service_status, self_explanation=self_explanation, weakness_disclosure=weakness_disclosure))
             current_cost = estimate_message_tokens(current_message)
             tools_cost = _estimate_tools(ordered_tools)
             fixed_cost = estimate_message_tokens(base_system) + current_cost + tools_cost
@@ -352,7 +365,7 @@ class ContextAssembler:
             for candidate in ordered_memories:
                 proposed = tuple((*selected_memories, candidate))
                 proposed_system = Message(
-                    "system", _serialize_system(self._persona, manifest, time_context, profile_items, proposed, service_status, self_explanation=self_explanation)
+                    "system", _serialize_system(self._persona, manifest, time_context, profile_items, proposed, service_status, self_explanation=self_explanation, weakness_disclosure=weakness_disclosure)
                 )
                 proposed_cost = estimate_message_tokens(proposed_system) + current_cost + tools_cost
                 if proposed_cost <= self._token_budget:
@@ -360,7 +373,7 @@ class ContextAssembler:
 
             system = Message(
                 "system",
-                _serialize_system(self._persona, manifest, time_context, profile_items, tuple(selected_memories), service_status, self_explanation=self_explanation),
+                _serialize_system(self._persona, manifest, time_context, profile_items, tuple(selected_memories), service_status, self_explanation=self_explanation, weakness_disclosure=weakness_disclosure),
             )
             remaining = self._token_budget - estimate_message_tokens(system) - current_cost - tools_cost
             kept_reversed: list[Message] = []
