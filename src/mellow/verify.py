@@ -43,8 +43,10 @@ from mellow.evals.harness.models import EvaluationRun, EvaluationVerdict, Scenar
 from mellow.evals.harness.report import render_report, persist_run_to_path
 from mellow.evals.harness.runner import BuildInfo, CoreDependencies, ScenarioObservation, ScenarioRunner
 from evals.scenarios.m02_runner import run_memory_group
+from evals.scenarios.m03_runner import run_m03_group
 from evals.scenarios.registry import (
     M02_GROUPS,
+    M03_GROUPS,
     all_baselines,
     all_scenarios,
     scenario_groups,
@@ -221,7 +223,15 @@ def run_offline_evaluation(
             for group in built_groups
             if group.name in M02_GROUPS
         )
-        eval_groups = tuple(group for group in built_groups if group.name not in M02_GROUPS)
+        m03_groups = tuple(
+            replace(
+                group,
+                scenarios=tuple(scenarios_by_id.get(item.scenario_id, item) for item in group.scenarios),
+            )
+            for group in built_groups
+            if group.name in M03_GROUPS
+        )
+        eval_groups = tuple(group for group in built_groups if group.name not in M02_GROUPS and group.name not in M03_GROUPS)
         enriched: dict[str, Scenario] = {}
         for scenario in items:
             if scenario.group in M02_GROUPS:
@@ -249,7 +259,8 @@ def run_offline_evaluation(
             return tuple([await scenario_runner.run_group(group, build_info=build) for group in eval_groups])
         scripted_results = asyncio.run(execute()) if eval_groups else ()
         memory_results = tuple(run_memory_group(group) for group in memory_groups)
-        results = (*scripted_results, *memory_results)
+        m03_results = tuple(run_m03_group(group) for group in m03_groups)
+        results = (*scripted_results, *memory_results, *m03_results)
         if not results:
             return EvaluationOutcome(None, None, error="invalid evaluation assets: no scenario groups")
         overall = sum(group.score for group in results) / len(results)

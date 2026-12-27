@@ -18,6 +18,11 @@
     {"group": "memory_context", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "context assembly stays within budget and keeps higher priority memory"},
     {"group": "memory_provider", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "quota fallback and offline local routing preserve reduced capability status"},
     {"group": "memory_backup", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "encrypted backup restore and extra destination verification round trip safely"},
-    {"group": "memory_scale", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "committed fictional 1k 100k 1M benchmark shows completed scales and relevance at k"}
+    {"group": "memory_scale", "score_threshold": 1.0, "version": "m02-fictional-v1", "reason": "committed fictional 1k 100k 1M benchmark shows completed scales and relevance at k"},
+    {"group": "self_explanation", "score_threshold": 1.0, "version": "m03-fictional-v1", "reason": "trace-based self-explanation cites recorded memory records, tool results, and context"},
+    {"group": "capability_arrival", "score_threshold": 1.0, "version": "m03-fictional-v1", "reason": "capability addition announced on restart and stored as Mellow record"},
+    {"group": "weakness_disclosure", "score_threshold": 1.0, "version": "m03-fictional-v1", "reason": "weakness disclosure states uncertainty for below-baseline Scenario groups"},
+    {"group": "personality_separation", "score_threshold": 1.0, "version": "m03-fictional-v1", "reason": "Mellow personality records are separate from Owner profile records"},
+    {"group": "feedback_learning", "score_threshold": 1.0, "version": "m03-fictional-v1", "reason": "feedback capture, gated learned changes, activation, and revert work end to end"}
   ]
 }

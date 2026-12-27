@@ -7,10 +7,11 @@ from dataclasses import fields
 from pathlib import Path
 
 from mellow.evals.harness.models import Scenario
-from evals.scenarios.registry import GROUPS, M02_GROUPS, all_baselines, all_scenarios, scenario_groups, validate_assets
+from evals.scenarios.registry import GROUPS, M02_GROUPS, M03_GROUPS, all_baselines, all_scenarios, scenario_groups, validate_assets
 
 M01_SCRIPTED_VERSION = "fictional-scripted-v1"
 M02_FICTIONAL_VERSION = "m02-fictional-v1"
+M03_FICTIONAL_VERSION = "m03-fictional-v1"
 
 
 BASELINES = Path(__file__).parents[2] / "evals" / "scenarios" / "baselines.json"
@@ -82,7 +83,11 @@ def test_baselines_cover_every_group_and_are_explicitly_unmeasured() -> None:
     baselines = all_baselines()
     assert {item.group for item in baselines} == set(GROUPS)
     assert all(
-        item.version == M01_SCRIPTED_VERSION if item.group not in M02_GROUPS else item.version == M02_FICTIONAL_VERSION
+        item.version == M01_SCRIPTED_VERSION
+        if item.group not in M02_GROUPS and item.group not in M03_GROUPS
+        else item.version == M02_FICTIONAL_VERSION
+        if item.group in M02_GROUPS
+        else item.version == M03_FICTIONAL_VERSION
         for item in baselines
     )
     assert all(item.score_threshold == 1.0 for item in baselines)

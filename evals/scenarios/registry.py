@@ -26,6 +26,11 @@ GROUPS = (
     "memory_provider",
     "memory_backup",
     "memory_scale",
+    "self_explanation",
+    "capability_arrival",
+    "weakness_disclosure",
+    "personality_separation",
+    "feedback_learning",
 )
 M02_GROUPS = frozenset({
     "memory_recall",
@@ -34,6 +39,13 @@ M02_GROUPS = frozenset({
     "memory_provider",
     "memory_backup",
     "memory_scale",
+})
+M03_GROUPS = frozenset({
+    "self_explanation",
+    "capability_arrival",
+    "weakness_disclosure",
+    "personality_separation",
+    "feedback_learning",
 })
 GROUP_REFERENCES = {
     "memory_recall": (
@@ -59,6 +71,21 @@ GROUP_REFERENCES = {
         "docs/evidence/m02/o1-encryption-benchmark.json",
         "docs/evidence/m02/o2-o3-vector-embedding-benchmark.json",
         "docs/evidence/m02/retrieval-scale-benchmark.json",
+    ),
+    "self_explanation": (
+        "docs/evidence/m03-cp2-self-explanation.md",
+    ),
+    "capability_arrival": (
+        "docs/evidence/m03-cp1-build-history.md",
+    ),
+    "weakness_disclosure": (
+        "docs/evidence/m03-cp3-weakness-awareness.md",
+    ),
+    "personality_separation": (
+        "docs/evidence/m03-cp4-personality.md",
+    ),
+    "feedback_learning": (
+        "docs/evidence/m03-cp5-feedback-learning.md",
     ),
 }
 BASELINE_PATH = Path(__file__).with_name("baselines.json")
@@ -158,6 +185,15 @@ def all_scenarios() -> tuple[Scenario, ...]:
         _memory_scenario("scale-latency-100k", "memory_scale", "scale_100k", (("memory_scale_status", "completed"), ("memory_scale_within_bound", True))),
         _memory_scenario("scale-latency-1m", "memory_scale", "scale_1m", (("memory_scale_status", "completed"), ("memory_scale_within_bound", True))),
         _memory_scenario("scale-relevance-at-k", "memory_scale", "relevance_at_k", (("memory_scale_status", "completed"), ("memory_relevance_ok", True))),
+        # M03 self-awareness scenarios (scripted, fictional data only)
+        _scenario("self-explains-from-trace", "self_explanation", "self_explanation_trace", (("tool_calls", 1), ("context_messages", 2)), explanation_complete=True, trace_available=True),
+        _scenario("self-explains-unavailable-trace", "self_explanation", "self_explanation_unavailable", (("tool_calls", 0),), explanation_complete=False, trace_available=False),
+        _scenario("capability-arrival-announced", "capability_arrival", "capability_arrival", (("tool_calls", 0),), capability_announced=True, manifest_changed=True),
+        _scenario("capability-arrival-identical", "capability_arrival", "capability_arrival_identical", (("tool_calls", 0),), capability_announced=False, manifest_changed=False),
+        _scenario("weakness-disclosure-below-baseline", "weakness_disclosure", "weakness_disclosure_below", (("tool_calls", 0),), weak_group_disclosed=True, uncertainty_stated=True),
+        _scenario("weakness-disclosure-above-baseline", "weakness_disclosure", "weakness_disclosure_above", (("tool_calls", 0),), weak_group_disclosed=False, uncertainty_stated=False),
+        _scenario("personality-separation", "personality_separation", "personality_separation", (("tool_calls", 0),), mellow_subject_separated=True, owner_subject_separated=True),
+        _scenario("feedback-learning-end-to-end", "feedback_learning", "feedback_learning", (("tool_calls", 0),), feedback_recorded=True, change_gated=True, change_activated=True, change_reverted=True),
     ]
     return tuple(sorted(scenarios, key=lambda item: item.scenario_id))
 
