@@ -239,3 +239,68 @@ def test_ineligible_memory_is_omitted_and_diagnostics_remain_content_free() -> N
     assert "fictional-secret-value" not in system
     assert result.value.omitted_memories == 1
     assert "fictional-secret-value" not in repr(result.value.diagnostics)
+
+
+class TestSelfExplanationContext:
+    def test_self_explanation_section_added_to_system(self) -> None:
+        from mellow.learning.types import (
+            ContextSummary,
+            SelfExplanation,
+            ToolCallSummary,
+            UsageSummary,
+        )
+
+        explanation = SelfExplanation(
+            trace_id="trace-abc",
+            trace_unavailable=False,
+            model_used="groq/openai/gpt-oss-120b",
+            finish_reason="stop",
+            tool_calls=(ToolCallSummary(tool="memory_inspect", call_id="call-1", status="ok"),),
+            context=ContextSummary(messages=4, tools_offered=("memory_inspect",), approx_tokens=350, budget_tokens=4096),
+            usage=UsageSummary(prompt_tokens=200, completion_tokens=150, total_tokens=350),
+            sensitivity=(),
+        )
+        result = ContextAssembler("Mellow is a concise personal assistant.", 1000).assemble(
+            manifest=manifest(),
+            time_context=time_context(),
+            recent_turns=(),
+            current_message=Message("user", "why did you say that"),
+            self_explanation=explanation,
+        )
+        assert isinstance(result, Ok)
+        system = result.value.request.messages[0].content
+        assert "self_explanation" in system
+        assert "trace-abc" in system
+        assert "groq/openai/gpt-oss-120b" in system
+        assert "memory_inspect" in system
+        assert "fictional-secret-value" not in system
+
+    def test_trace_unavailable_explains_limit(self) -> None:
+        from mellow.learning.types import (
+            ContextSummary,
+            SelfExplanation,
+            UsageSummary,
+        )
+
+        explanation = SelfExplanation(
+            trace_id="trace-missing",
+            trace_unavailable=True,
+            model_used=None,
+            finish_reason=None,
+            tool_calls=(),
+            context=ContextSummary(messages=0, tools_offered=(), approx_tokens=None, budget_tokens=None),
+            usage=UsageSummary(prompt_tokens=None, completion_tokens=None, total_tokens=None),
+            sensitivity=(),
+        )
+        result = ContextAssembler("Mellow is a concise personal assistant.", 1000).assemble(
+            manifest=manifest(),
+            time_context=time_context(),
+            recent_turns=(),
+            current_message=Message("user", "why did you say that"),
+            self_explanation=explanation,
+        )
+        assert isinstance(result, Ok)
+        system = result.value.request.messages[0].content
+        assert "trace_unavailable" in system
+        assert "true" in system
+

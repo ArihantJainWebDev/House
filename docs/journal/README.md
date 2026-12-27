@@ -768,3 +768,70 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 **Known limitations:** M02's known limitations (recorded in its acceptance record) are unchanged by this session. The m03 spec's checkpoint plan will need its own evidence as tasks execute.
 
 **Commit:** `docs(m03): record m02 acceptance in docs and author m03 self-awareness spec` on `main` (this commit). Pushed: yes.
+
+## 2026-12-27 — M03 CP1 — Build history and manifest diff — Checkpoint committed and pushed
+
+**Session goal:** Complete M03 CP1: build history, manifest diff, life story view, and startup build recording. Gate passed and checkpoint committed.
+
+**Tasks attempted:** 2.1–2.6 (all CP1 tasks).
+
+**What was built:**
+
+- `src/mellow/adapters/sqlite_build_store.py` — `SqliteBuildStore` adapter over the Trace Store's SQLite connection. Records builds + manifests, reads latest build, reads manifest by build id, lists builds since a timestamp. Idempotent schema creation (`manifests` table, `builds.build_ref` column). Typed `LearningFailure` errors; closed-connection safe.
+- `src/mellow/domain/self_model/service.py` — `SelfModelService`: `record_build()` (degrades on store errors), `life_story()` (builds + capability deltas over a window), `weak_groups()` (empty at CP1, wired at CP3).
+- `src/mellow/bootstrap/wiring.py` — `build_core` records the build and stores its manifest after every feature tool is registered, diffs against the previous build, appends one Mellow-subject Memory Record per capability delta through `MemoryService`. All steps wrapped in `try/except` so store errors never fail the launch.
+- `src/mellow/bootstrap/settings.py` — M03 settings (announcements, self-context budget, weakness disclosure, feedback payload limit, derivation rules, gate policy).
+- Tests: `tests/unit/test_sqlite_build_store.py`, `tests/unit/test_self_model_service.py`, `tests/integration/test_m03_build_history.py` (20 new tests).
+- `docs/evidence/m03-cp1-build-history.md` — evidence record from real output.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `.venv\\Scripts\\mellow-verify.exe` | local | architecture `6 kept, 0 broken`; tests `1874 passed, 3 skipped, 10 deselected`; evaluation `OVERALL score 1.000 verdict PASS`; exit 0 |
+
+**Evaluation:** Full gate passed: architecture PASS, tests PASS, evaluation PASS.
+
+**Bugs found:** One architecture coupling bug found and fixed: `sqlite_memory_store.py` imports `MIGRATIONS` from `sqlite_trace_store.py`, so adding a v2 migration to the trace store broke the memory store's migration sequence. Reverted the trace store migration; `SqliteBuildStore` now ensures its schema idempotently on creation instead.
+
+**Decisions:** No new Decision Record. Build version label (`"m03"`) and commit (`"000000"`) are placeholders for now; real build metadata is a future enhancement.
+
+**Assumptions still unverified:** CP1 is built and gate-passed but not Owner-reviewed. The manifest diff, life story view, and startup build recording are untested with real builds (only fictional data).
+
+**Known limitations:** Weak-group data is empty at CP1 (evaluation history wired at CP3). Build version/commit are placeholders.
+
+**Commit:** `369775d` on `main`; pushed: yes.
+
+## 2026-12-27 — M03 CP2 — Trace-based self-explanation — Checkpoint committed and pushed
+
+**Session goal:** Complete M03 CP2: self-explanation from recorded traces through the single Reasoning Loop. Gate passed and checkpoint committed.
+
+**Tasks attempted:** 3.1–3.5 (all CP2 tasks).
+
+**What was built:**
+
+- `src/mellow/domain/self_model/service.py` — `SelfModelService.explain(trace_id)` replays a stored trace and assembles a `SelfExplanation` view: model used, tool calls with results, context counts, usage totals, sensitivity decisions. Missing traces return `trace_unavailable=True`.
+- `src/mellow/learning/types.py` — `SelfExplanation`, `ToolCallSummary`, `ContextSummary`, `UsageSummary`, `SensitivitySummary` types.
+- `src/mellow/application/context_assembler.py` — `assemble()` accepts `self_explanation` parameter; `_serialize_system` emits shape-only explanation section in system context.
+- `src/mellow/application/reasoning_loop.py` — `self_model` dependency; `_self_explanation_command()` recognizes "why did you say that" variants; explain result passed to context assembly.
+- `src/mellow/bootstrap/wiring.py` — `SelfModelService` constructed before ReasoningLoop and passed in.
+- Tests: `tests/unit/test_self_explanation.py`, `tests/unit/test_reasoning_loop.py`, `tests/unit/test_context_assembler.py`, `tests/integration/test_m03_self_explanation.py` (27 new tests).
+- `docs/evidence/m03-cp2-self-explanation.md` — evidence record from real output.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `.venv\\Scripts\\mellow-verify.exe` | local | architecture `6 kept, 0 broken`; tests `1896 passed, 3 skipped, 10 deselected`; evaluation `OVERALL score 1.000 verdict PASS`; exit 0 |
+
+**Evaluation:** Full gate passed: architecture PASS, tests PASS, evaluation PASS.
+
+**Bugs found:** Three bugs found and fixed during CP2: (1) `explain()` passed the `Ok` wrapper instead of `.value` to `_build_explanation`; (2) `UsageSummary` is frozen so token fields had to be collected in locals and constructed at end; (3) `_self_explanation_command` used `rstrip(".!")` which missed `?`, fixed to `rstrip(".!?")`.
+
+**Decisions:** No new Decision Record. Self-explanation stays in the single Reasoning Loop path; no separate answer path is added.
+
+**Assumptions still unverified:** CP2 is built and gate-passed but not Owner-reviewed. Self-explanation is untested with real Owner conversations (only fictional data).
+
+**Known limitations:** Build version/commit are placeholders. Weak-group data empty at CP2 (evaluation history wired at CP3).
+
+**Commit:** `checkpoint(m03): answer why from recorded traces` on `main` (this commit). Pushed: yes.

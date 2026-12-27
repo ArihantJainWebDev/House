@@ -18,7 +18,9 @@ from mellow.application.context_assembler import ContextAssembler
 from mellow.application.session import ConversationState
 from mellow.domain.providers.layer import ProviderLayer
 from mellow.domain.self_model.manifest import CapabilityManifest
+from mellow.domain.self_model.service import SelfModelService
 from mellow.domain.time_context import TimeContext, TimeContextProvider
+from mellow.learning.types import SelfExplanation
 from mellow.domain.tooling.registry import ToolRegistry
 from mellow.domain.trace.emitter import RequestTrace, TraceEmitter, trace_scope
 from mellow.domain.trace.events import EventKind
@@ -126,6 +128,7 @@ class ReasoningLoop:
         memory_service: MemoryService | None = None,
         profile_provider: Callable[[], Iterable[SafeProfileSummary]] | None = None,
         sensitivity_gate: SensitivityGate | None = None,
+        self_model: SelfModelService | None = None,
     ) -> None:
         if not isinstance(max_tool_rounds, int) or isinstance(max_tool_rounds, bool) or max_tool_rounds < 0:
             raise ValueError("max_tool_rounds must be a non-negative integer")
@@ -139,6 +142,7 @@ class ReasoningLoop:
         self._memory_service = memory_service
         self._profile_provider = profile_provider
         self._sensitivity_gate = sensitivity_gate
+        self._self_model = self_model
 
     def _capture_time(self) -> TimeContext | Any:
         value = self._time_context.capture() if isinstance(self._time_context, TimeContextProvider) else self._time_context()
@@ -336,8 +340,19 @@ class ReasoningLoop:
                     direct_question=direct_topic,
                     limit=1_000,
                 )))
+            # Self-explanation: answer "why did you say that" from the stored
+            # trace of a past reply, placed in the system context so the model
+            # answers from recorded evidence (Requirement 1).
+            explanation: SelfExplanation | None = None
+            if self._self_model is not None:
+                explanation_request = self._self_explanation_command(current.content)
+                if explanation_request is not None:
+                    explained = self._self_model.explain(None if explanation_request == "" else explanation_request)
+                    if isinstance(explained, Ok):
+                        explanation = explained.value
             context = self._assembler.assemble(manifest=manifest, time_context=captured, recent_turns=turns,
-                                               current_message=current, profile=profile, memories=memories, tools=tools)
+                                               current_message=current, profile=profile, memories=memories, tools=tools,
+                                               self_explanation=explanation)
             if isinstance(context, Err):
                 self._emit(trace, EventKind.REPLY_INCOMPLETE, {"reason": "error", "chars": 0, "chunks": 0, "error_code": context.error.code})
                 yield Failed(context.error.code, safe_message="The request context is invalid.")
@@ -543,6 +558,38 @@ class ReasoningLoop:
                 ):
                     return ("forget", topic)
                 return None
+        return None
+
+    @staticmethod
+    def _self_explanation_command(text: str) -> str | None:
+        """Recognize self-explanation requests.
+
+        Returns a trace id when the request names one explicitly, otherwise
+        ``""`` to mean "explain the latest stored trace".  Returns ``None``
+        when the text is not a self-explanation request.
+        """
+        cleaned = " ".join(text.strip().split())
+        if not cleaned:
+            return None
+        lowered = cleaned.casefold().rstrip(".!?").strip()
+        triggers = (
+            "why did you say that",
+            "why did you say this",
+            "why did i get that answer",
+            "explain your reply",
+            "explain that reply",
+            "explain this reply",
+            "why that answer",
+        )
+        for trigger in triggers:
+            if lowered == trigger or lowered.startswith(trigger + " "):
+                # Optional explicit trace reference: "why did you say that trace <id>"
+                remainder = lowered[len(trigger):].strip()
+                if remainder.startswith("trace "):
+                    candidate = remainder[len("trace "):].strip()
+                    if candidate and len(candidate) <= 128:
+                        return candidate
+                return ""
         return None
 
     def _run_memory_control_command(

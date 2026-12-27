@@ -66,6 +66,7 @@ _SAFE_TEXT = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .,;:_()/+\-]*\Z")
 _SAFE_TURN_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9_=;./+\-]*\Z")
 
 MAX_IDENTIFIER_LENGTH = 64
+MAX_CODE_LENGTH = 64
 MAX_SETTING_VALUE_TEXT = 32
 MAX_HEX_ID_LENGTH = 64
 
@@ -411,6 +412,116 @@ class LearnedChange:
         for stamp in (self.created_at, self.reverted_at):
             if stamp is not None and stamp.tzinfo is None:
                 raise ValueError("timestamps must be timezone-aware or None")
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCallSummary:
+    """One tool call and its result, as recorded in a trace."""
+
+    tool: str
+    call_id: str
+    status: str
+    error_code: str | None = None
+
+    def __post_init__(self) -> None:
+        _require_safe_text(self.tool, field="tool", regex=_SAFE_IDENTIFIER, max_length=MAX_IDENTIFIER_LENGTH)
+        _require_safe_text(self.call_id, field="call_id", regex=_SAFE_IDENTIFIER, max_length=MAX_IDENTIFIER_LENGTH)
+        _require_safe_text(self.status, field="status", regex=_SAFE_TEXT, max_length=MAX_CODE_LENGTH)
+        if self.error_code is not None:
+            _require_safe_text(self.error_code, field="error_code", regex=_SAFE_TEXT, max_length=MAX_CODE_LENGTH)
+
+
+@dataclass(frozen=True, slots=True)
+class ContextSummary:
+    """Safe shape-only context accounting from a stored trace."""
+
+    messages: int
+    tools_offered: tuple[str, ...]
+    approx_tokens: int | None
+    budget_tokens: int | None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.messages, int) or isinstance(self.messages, bool) or self.messages < 0:
+            raise ValueError("messages must be a non-negative int")
+        for name in self.tools_offered:
+            _require_safe_text(name, field="tools_offered entry", regex=_SAFE_IDENTIFIER, max_length=MAX_IDENTIFIER_LENGTH)
+        if self.approx_tokens is not None and (
+            not isinstance(self.approx_tokens, int) or isinstance(self.approx_tokens, bool) or self.approx_tokens < 0
+        ):
+            raise ValueError("approx_tokens must be a non-negative int or None")
+        if self.budget_tokens is not None and (
+            not isinstance(self.budget_tokens, int) or isinstance(self.budget_tokens, bool) or self.budget_tokens < 0
+        ):
+            raise ValueError("budget_tokens must be a non-negative int or None")
+
+
+@dataclass(frozen=True, slots=True)
+class UsageSummary:
+    """Token usage recorded by a model call event."""
+
+    prompt_tokens: int | None
+    completion_tokens: int | None
+    total_tokens: int | None
+
+    def __post_init__(self) -> None:
+        for field in ("prompt_tokens", "completion_tokens", "total_tokens"):
+            value = getattr(self, field)
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
+                raise ValueError(f"{field} must be a non-negative int or None")
+
+
+@dataclass(frozen=True, slots=True)
+class SensitivitySummary:
+    """One sensitivity decision recorded by a trace."""
+
+    category: str
+    route: str
+    redacted: bool
+
+    def __post_init__(self) -> None:
+        _require_safe_text(self.category, field="category", regex=_SAFE_TEXT, max_length=MAX_CODE_LENGTH)
+        _require_safe_text(self.route, field="route", regex=_SAFE_TEXT, max_length=MAX_CODE_LENGTH)
+
+
+@dataclass(frozen=True, slots=True)
+class SelfExplanation:
+    """Safe, shape-only reconstruction of why a past reply was produced.
+
+    Contains only identifiers, counts, codes, and durations from the stored
+    trace — never conversation text or secrets (Decision 0007).
+    """
+
+    trace_id: str
+    trace_unavailable: bool
+    model_used: str | None
+    finish_reason: str | None
+    tool_calls: tuple[ToolCallSummary, ...]
+    context: ContextSummary
+    usage: UsageSummary
+    sensitivity: tuple[SensitivitySummary, ...]
+
+    def __post_init__(self) -> None:
+        if self.trace_unavailable:
+            if self.trace_id and len(self.trace_id) > MAX_IDENTIFIER_LENGTH:
+                raise ValueError("trace_id exceeds the length bound")
+        else:
+            _require_safe_text(self.trace_id, field="trace_id", regex=_SAFE_IDENTIFIER, max_length=MAX_IDENTIFIER_LENGTH)
+        if not isinstance(self.trace_unavailable, bool):
+            raise TypeError("trace_unavailable must be a bool")
+        if self.model_used is not None:
+            _require_safe_text(self.model_used, field="model_used", regex=_SAFE_TEXT, max_length=MAX_REASON_LENGTH)
+        if self.finish_reason is not None:
+            _require_safe_text(self.finish_reason, field="finish_reason", regex=_SAFE_TEXT, max_length=MAX_CODE_LENGTH)
+        for call in self.tool_calls:
+            if not isinstance(call, ToolCallSummary):
+                raise TypeError("tool_calls entries must be ToolCallSummary values")
+        if not isinstance(self.context, ContextSummary):
+            raise TypeError("context must be a ContextSummary")
+        if not isinstance(self.usage, UsageSummary):
+            raise TypeError("usage must be a UsageSummary")
+        for decision in self.sensitivity:
+            if not isinstance(decision, SensitivitySummary):
+                raise TypeError("sensitivity entries must be SensitivitySummary values")
 
 
 UTC = UTC  # re-exported convenience for callers building values inline

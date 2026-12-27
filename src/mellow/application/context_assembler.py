@@ -14,6 +14,7 @@ from math import ceil
 
 from mellow.domain.self_model.manifest import CapabilityManifest
 from mellow.domain.time_context import TimeContext
+from mellow.learning.types import SelfExplanation
 from mellow.memory.types import LifecycleState, MemoryHit, ProfileProjection, SensitivityClass
 from mellow.profile.projector import SafeProfileSummary
 from mellow.ports.chat_model import Message, ModelRequest, ModelTask, ToolSpec
@@ -121,6 +122,7 @@ def _serialize_system(
     profile: Sequence[SafeProfileSummary | ProfileProjection],
     memories: Sequence[MemoryHit],
     service_status: str | None = None,
+    self_explanation: SelfExplanation | None = None,
 ) -> str:
     elapsed: float | None
     if time_context.elapsed_since_previous is None:
@@ -157,6 +159,42 @@ def _serialize_system(
         # Fixed code from the closed set above, so the system prompt gains a
         # status section without admitting free-form status text.
         payload["service_status"] = service_status
+    if self_explanation is not None:
+        # Shape-only explanation data: no conversation text or secrets enter
+        # the model prompt (Decision 0007).
+        explanation_payload: dict[str, object] = {
+            "trace_id": self_explanation.trace_id,
+            "trace_unavailable": self_explanation.trace_unavailable,
+        }
+        if not self_explanation.trace_unavailable:
+            explanation_payload["model_used"] = self_explanation.model_used
+            explanation_payload["finish_reason"] = self_explanation.finish_reason
+            explanation_payload["tool_calls"] = [
+                {
+                    "tool": call.tool,
+                    "call_id": call.call_id,
+                    "status": call.status,
+                    "error_code": call.error_code,
+                }
+                for call in self_explanation.tool_calls
+            ]
+            explanation_payload["context"] = {
+                "messages": self_explanation.context.messages,
+                "tools_offered": list(self_explanation.context.tools_offered),
+                "approx_tokens": self_explanation.context.approx_tokens,
+                "budget_tokens": self_explanation.context.budget_tokens,
+            }
+            explanation_payload["usage"] = {
+                "prompt_tokens": self_explanation.usage.prompt_tokens,
+                "completion_tokens": self_explanation.usage.completion_tokens,
+                "total_tokens": self_explanation.usage.total_tokens,
+            }
+            if self_explanation.sensitivity:
+                explanation_payload["sensitivity_decisions"] = [
+                    {"category": d.category, "route": d.route, "redacted": d.redacted}
+                    for d in self_explanation.sensitivity
+                ]
+        payload["self_explanation"] = explanation_payload
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -245,6 +283,7 @@ class ContextAssembler:
         tools: Iterable[ToolSpec] = (),
         task: ModelTask = ModelTask.CHAT,
         reduced_capability: bool = False,
+        self_explanation: SelfExplanation | None = None,
     ) -> Result[AssembledContext, ValidationError]:
         """Assemble a request, retaining the newest prior turns that fit.
 
@@ -296,7 +335,7 @@ class ContextAssembler:
                     ),
                 )
             )
-            base_system = Message("system", _serialize_system(self._persona, manifest, time_context, profile_items, (), service_status))
+            base_system = Message("system", _serialize_system(self._persona, manifest, time_context, profile_items, (), service_status, self_explanation=self_explanation))
             current_cost = estimate_message_tokens(current_message)
             tools_cost = _estimate_tools(ordered_tools)
             fixed_cost = estimate_message_tokens(base_system) + current_cost + tools_cost
@@ -313,7 +352,7 @@ class ContextAssembler:
             for candidate in ordered_memories:
                 proposed = tuple((*selected_memories, candidate))
                 proposed_system = Message(
-                    "system", _serialize_system(self._persona, manifest, time_context, profile_items, proposed, service_status)
+                    "system", _serialize_system(self._persona, manifest, time_context, profile_items, proposed, service_status, self_explanation=self_explanation)
                 )
                 proposed_cost = estimate_message_tokens(proposed_system) + current_cost + tools_cost
                 if proposed_cost <= self._token_budget:
@@ -321,7 +360,7 @@ class ContextAssembler:
 
             system = Message(
                 "system",
-                _serialize_system(self._persona, manifest, time_context, profile_items, tuple(selected_memories), service_status),
+                _serialize_system(self._persona, manifest, time_context, profile_items, tuple(selected_memories), service_status, self_explanation=self_explanation),
             )
             remaining = self._token_budget - estimate_message_tokens(system) - current_cost - tools_cost
             kept_reversed: list[Message] = []

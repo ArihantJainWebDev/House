@@ -145,3 +145,28 @@ def test_state_is_in_memory_and_cancellation_propagates() -> None:
             pass
 
     asyncio.run(cancel())
+
+
+class TestSelfExplanationCommand:
+    def test_recognizes_why_did_you_say_that(self) -> None:
+        assert ReasoningLoop._self_explanation_command("why did you say that") == ""
+
+    def test_recognizes_variants(self) -> None:
+        assert ReasoningLoop._self_explanation_command("Why did you say this?") == ""
+        assert ReasoningLoop._self_explanation_command("explain your reply") == ""
+        assert ReasoningLoop._self_explanation_command("explain that reply") == ""
+        assert ReasoningLoop._self_explanation_command("why that answer") == ""
+        assert ReasoningLoop._self_explanation_command("why did i get that answer") == ""
+
+    def test_returns_none_for_regular_question(self) -> None:
+        assert ReasoningLoop._self_explanation_command("what is the weather") is None
+        assert ReasoningLoop._self_explanation_command("why did you say that trace abc") == "abc"
+
+    def test_extracts_trace_reference(self) -> None:
+        assert ReasoningLoop._self_explanation_command("why did you say that trace deadbeef000000000000000000000001") == "deadbeef000000000000000000000001"
+        assert ReasoningLoop._self_explanation_command("explain your reply trace cafebabecafe") == "cafebabecafe"
+
+    def test_rejects_empty_and_whitespace(self) -> None:
+        assert ReasoningLoop._self_explanation_command("") is None
+        assert ReasoningLoop._self_explanation_command("   ") is None
+

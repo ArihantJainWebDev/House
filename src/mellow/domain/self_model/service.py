@@ -1,4 +1,4 @@
-"""M03 Self Model service: build history, manifest diffs, and the life story view.
+"""M03 Self Model service: build history, manifest diffs, life story, and self-explanation.
 
 Builds on the existing m01 manifest module and the M03 Build Store port.  All
 methods degrade gracefully: store failures return an empty or partial view
@@ -10,26 +10,39 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Sequence
 
+from mellow.domain.trace.events import EventKind, TraceEvent
+from mellow.domain.trace.replay import replay_trace
+from mellow.domain.trace.store import TraceNotFound, TraceStore
 from mellow.learning.errors import FailureCode, LearningFailure
 from mellow.learning.types import (
     Build,
     BuildId,
     CapabilityDelta,
     CapabilityEntry,
+    ContextSummary,
     LifeStoryView,
+    SensitivitySummary,
+    SelfExplanation,
+    ToolCallSummary,
+    UsageSummary,
     WeakGroup,
     diff_manifests,
     entries_from_manifest_json,
 )
 from mellow.ports.self_awareness import BuildStore, EvaluationHistoryStore
+from mellow.shared.ids import TraceId
 from mellow.shared.types import Err, Ok, Result
+
+_EXPLAIN_MAX_TOOL_CALLS = 50
+"""Cap on tool calls reported in one explanation view."""
 
 
 class SelfModelService:
-    """View over build history and capability changes.
+    """View over build history, capability changes, and recorded traces.
 
-    Wraps a ``BuildStore`` and an optional ``EvaluationHistoryStore`` to
-    assemble the life story view used by "how have you changed" answers.
+    Wraps a ``BuildStore``, an optional ``EvaluationHistoryStore``, and an
+    optional ``TraceStore`` to assemble the life story view and to answer
+    "why did you say that" from a stored trace.
     All methods degrade gracefully: store failures return an empty or partial
     view rather than raising, so the Self Model never blocks a reply.
     """
@@ -38,9 +51,11 @@ class SelfModelService:
         self,
         build_store: BuildStore,
         evaluation_history_store: EvaluationHistoryStore | None = None,
+        trace_store: TraceStore | None = None,
     ) -> None:
         self._build_store = build_store
         self._eval_history = evaluation_history_store
+        self._trace_store = trace_store
 
     def record_build(
         self, build: Build, manifest_document: str
@@ -79,7 +94,7 @@ class SelfModelService:
                     deltas.extend(diff.deltas)
                 previous_entries = entries
 
-            # Evaluation-aware weakness data is wired at CP3; CP1 returns an
+            # Evaluation-aware weakness data is wired at CP3; CP1/CP2 return an
             # empty weak-group set so the life story view is complete without it.
             weak_groups: tuple[WeakGroup, ...] = ()
 
@@ -119,3 +134,192 @@ class SelfModelService:
             )
         except Exception:  # noqa: BLE001 - degrade
             return Ok(())
+
+    def explain(self, trace_id: str | None = None) -> Result[SelfExplanation, Exception]:
+        """Reconstruct why a past reply was produced, from its stored trace.
+
+        ``trace_id`` may be ``None`` to explain the latest stored trace.
+        Returns ``trace_unavailable=True`` when no trace exists for the
+        reference, so the caller can state the limit honestly instead of
+        guessing.  Only shape data (counts, codes, durations, identifiers) is
+        included — never conversation text or secrets.
+        """
+        try:
+            resolved = trace_id
+            if resolved is None:
+                if self._trace_store is None:
+                    return Ok(
+                        SelfExplanation(
+                            trace_id="",
+                            trace_unavailable=True,
+                            model_used=None,
+                            finish_reason=None,
+                            tool_calls=(),
+                            context=ContextSummary(messages=0, tools_offered=(), approx_tokens=None, budget_tokens=None),
+                            usage=UsageSummary(prompt_tokens=None, completion_tokens=None, total_tokens=None),
+                            sensitivity=(),
+                        )
+                    )
+                latest = self._trace_store.list_traces(limit=1)
+                if isinstance(latest, Err) or not latest.value:
+                    return Ok(
+                        SelfExplanation(
+                            trace_id="",
+                            trace_unavailable=True,
+                            model_used=None,
+                            finish_reason=None,
+                            tool_calls=(),
+                            context=ContextSummary(messages=0, tools_offered=(), approx_tokens=None, budget_tokens=None),
+                            usage=UsageSummary(prompt_tokens=None, completion_tokens=None, total_tokens=None),
+                            sensitivity=(),
+                        )
+                    )
+                resolved = str(latest.value[0].trace_id)
+
+            _require_safe_trace_id(resolved)
+            replay_result = replay_trace(self._trace_store, TraceId(resolved))
+            if isinstance(replay_result, Err):
+                # TraceNotFound or any store error => cannot reconstruct.
+                return Ok(
+                    SelfExplanation(
+                        trace_id=resolved,
+                        trace_unavailable=True,
+                        model_used=None,
+                        finish_reason=None,
+                        tool_calls=(),
+                        context=ContextSummary(messages=0, tools_offered=(), approx_tokens=None, budget_tokens=None),
+                        usage=UsageSummary(prompt_tokens=None, completion_tokens=None, total_tokens=None),
+                        sensitivity=(),
+                    )
+                )
+
+            return Ok(_build_explanation(resolved, replay_result.value))
+        except Exception:  # noqa: BLE001 - degrade, never block a reply
+            return Ok(
+                SelfExplanation(
+                    trace_id=trace_id or "",
+                    trace_unavailable=True,
+                    model_used=None,
+                    finish_reason=None,
+                    tool_calls=(),
+                    context=ContextSummary(messages=0, tools_offered=(), approx_tokens=None, budget_tokens=None),
+                    usage=UsageSummary(prompt_tokens=None, completion_tokens=None, total_tokens=None),
+                    sensitivity=(),
+                )
+            )
+
+
+def _require_safe_trace_id(value: str) -> None:
+    if not isinstance(value, str) or not value:
+        raise ValueError("trace_id must be non-empty")
+    if len(value) > 128:
+        raise ValueError("trace_id exceeds the length bound")
+
+
+def _build_explanation(trace_id: str, replay) -> SelfExplanation:
+    """Assemble a :class:`SelfExplanation` from a replayed trace."""
+    model_used: str | None = None
+    # An empty trace (no events) cannot explain anything.
+    if not replay.events:
+        return SelfExplanation(
+            trace_id=trace_id,
+            trace_unavailable=True,
+            model_used=None,
+            finish_reason=None,
+            tool_calls=(),
+            context=ContextSummary(messages=0, tools_offered=(), approx_tokens=None, budget_tokens=None),
+            usage=UsageSummary(prompt_tokens=None, completion_tokens=None, total_tokens=None),
+            sensitivity=(),
+        )
+    finish_reason: str | None = None
+    tool_calls: list[ToolCallSummary] = []
+    pending_results: dict[str, dict] = {}
+    context = ContextSummary(messages=0, tools_offered=(), approx_tokens=None, budget_tokens=None)
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+    sensitivity: list[SensitivitySummary] = []
+
+    for event in replay.events:
+        kind = event.kind
+        data = event.data
+        if kind is EventKind.MODEL_CALL:
+            provider = data.get("provider")
+            model = data.get("model")
+            if isinstance(provider, str) and isinstance(model, str):
+                model_used = f"{provider}/{model}"
+            finish_reason = data.get("finish_reason") if isinstance(data.get("finish_reason"), str) else None
+            for field, target in (("prompt_tokens", "prompt"), ("completion_tokens", "completion"), ("total_tokens", "total")):
+                value = data.get(field)
+                if isinstance(value, int) and not isinstance(value, bool):
+                    if target == "prompt":
+                        prompt_tokens = value
+                    elif target == "completion":
+                        completion_tokens = value
+                    else:
+                        total_tokens = value
+        elif kind is EventKind.TOOL_INVOKED:
+            call_id = data.get("call_id")
+            tool = data.get("tool")
+            if isinstance(call_id, str) and isinstance(tool, str):
+                pending_results[call_id] = {"tool": tool, "call_id": call_id}
+        elif kind is EventKind.TOOL_RESULT:
+            call_id = data.get("call_id")
+            if isinstance(call_id, str) and call_id in pending_results:
+                entry = pending_results.pop(call_id)
+                tool_calls.append(
+                    ToolCallSummary(
+                        tool=entry["tool"],
+                        call_id=call_id,
+                        status=str(data.get("status", "unknown")),
+                        error_code=data.get("error_code")
+                        if isinstance(data.get("error_code"), str)
+                        else None,
+                    )
+                )
+        elif kind is EventKind.CONTEXT_ASSEMBLED:
+            messages = data.get("messages")
+            tools_offered = data.get("tools_offered")
+            approx_tokens = data.get("approx_tokens")
+            budget_tokens = data.get("budget_tokens")
+            context = ContextSummary(
+                messages=messages if isinstance(messages, int) and not isinstance(messages, bool) else 0,
+                tools_offered=tuple(tools_offered)
+                if isinstance(tools_offered, (list, tuple))
+                and all(isinstance(item, str) for item in tools_offered)
+                else (),
+                approx_tokens=approx_tokens
+                if isinstance(approx_tokens, int) and not isinstance(approx_tokens, bool)
+                else None,
+                budget_tokens=budget_tokens
+                if isinstance(budget_tokens, int) and not isinstance(budget_tokens, bool)
+                else None,
+            )
+        elif kind is EventKind.MEMORY_SENSITIVITY:
+            category = data.get("category")
+            route = data.get("route")
+            redacted = data.get("redacted")
+            if isinstance(category, str) and isinstance(route, str) and isinstance(redacted, bool):
+                sensitivity.append(SensitivitySummary(category=category, route=route, redacted=redacted))
+
+    # Any tool calls without a matching result are still reported (status unknown).
+    for call_id, entry in pending_results.items():
+        tool_calls.append(
+            ToolCallSummary(tool=entry["tool"], call_id=call_id, status="unknown", error_code=None)
+        )
+
+    tool_calls = tool_calls[:_EXPLAIN_MAX_TOOL_CALLS]
+    return SelfExplanation(
+        trace_id=trace_id,
+        trace_unavailable=False,
+        model_used=model_used,
+        finish_reason=finish_reason,
+        tool_calls=tuple(tool_calls),
+        context=context,
+        usage=UsageSummary(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+        ),
+        sensitivity=tuple(sensitivity),
+    )

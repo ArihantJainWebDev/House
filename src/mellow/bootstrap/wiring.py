@@ -252,6 +252,18 @@ def build_core(
     memory_service = MemoryService(
         memory.value, now, sensitivity_gate=sensitivity_gate
     )
+    # M03 self-awareness service (tasks 2.3, 3.1): record builds and answer
+    # "why did you say that" from stored traces.  Degrades silently so the
+    # launch never fails because of the self-awareness store.
+    self_model: SelfModelService | None = None
+    try:
+        from mellow.adapters.sqlite_build_store import SqliteBuildStore
+        from mellow.domain.self_model.service import SelfModelService
+
+        build_store = SqliteBuildStore(store.value.connection)
+        self_model = SelfModelService(build_store, trace_store=store.value)
+    except Exception:
+        self_model = None
     loop = ReasoningLoop(
         assembler,
         provider,
@@ -262,6 +274,7 @@ def build_core(
         memory_service=memory_service,
         profile_provider=profile_projector.safe_summaries,
         sensitivity_gate=sensitivity_gate,
+        self_model=self_model,
     )
     # Register memory controls after memory_service is created
     register_memory_controls(
@@ -293,8 +306,6 @@ def build_core(
     # diff against the previous build. Every step degrades silently so a store
     # error never fails the launch.
     try:
-        from mellow.adapters.sqlite_build_store import SqliteBuildStore
-        from mellow.domain.self_model.service import SelfModelService
         from mellow.learning.types import (
             Build,
             CapabilityEntry,
@@ -318,81 +329,82 @@ def build_core(
         )
         from mellow.ports.health import HealthStatusKind
 
-        build_store = SqliteBuildStore(store.value.connection)
-        self_model = SelfModelService(build_store)
+        # self_model is created above, before the ReasoningLoop.
+        if self_model is not None:
 
-        def _m03_entries_from_m01_manifest(
-            capabilities: Sequence,
-        ) -> dict[str, CapabilityEntry]:
-            """Convert m01 manifest capabilities to M03 comparable entries."""
-            entries: dict[str, CapabilityEntry] = {}
-            for entry in capabilities:
-                entries[entry.name] = CapabilityEntry(
-                    name=entry.name,
-                    available=entry.availability is HealthStatusKind.AVAILABLE,
-                    description=entry.description,
-                )
-            return entries
+            def _m03_entries_from_m01_manifest(
+                capabilities: Sequence,
+            ) -> dict[str, CapabilityEntry]:
+                """Convert m01 manifest capabilities to M03 comparable entries."""
+                entries: dict[str, CapabilityEntry] = {}
+                for entry in capabilities:
+                    entries[entry.name] = CapabilityEntry(
+                        name=entry.name,
+                        available=entry.availability is HealthStatusKind.AVAILABLE,
+                        description=entry.description,
+                    )
+                return entries
 
-        previous_entries: dict[str, CapabilityEntry] = {}
-        latest = build_store.latest_build()
-        if isinstance(latest, Ok) and latest.value is not None:
-            previous_manifest = build_store.manifest_for(latest.value.build_id)
-            if isinstance(previous_manifest, Ok) and previous_manifest.value is not None:
-                previous_entries = entries_from_manifest_json(previous_manifest.value)
+            previous_entries: dict[str, CapabilityEntry] = {}
+            build_store = self_model._build_store
+            latest = build_store.latest_build()
+            if isinstance(latest, Ok) and latest.value is not None:
+                previous_manifest = build_store.manifest_for(latest.value.build_id)
+                if isinstance(previous_manifest, Ok) and previous_manifest.value is not None:
+                    previous_entries = entries_from_manifest_json(previous_manifest.value)
 
-        current_entries = _m03_entries_from_m01_manifest(built_manifest.value.capabilities)
-        manifest_document = manifest_json_for(current_entries)
+            current_entries = _m03_entries_from_m01_manifest(built_manifest.value.capabilities)
+            manifest_document = manifest_json_for(current_entries)
 
-        built_at = now.now_utc()
-        build = Build(
-            build_id=new_build_id(),
-            version_label="m03",
-            commit="000000",
-            built_at=built_at,
-        )
+            built_at = now.now_utc()
+            build = Build(
+                build_id=new_build_id(),
+                version_label="m03",
+                commit="000000",
+                built_at=built_at,
+            )
 
-        stored = self_model.record_build(build, manifest_document)
-        if isinstance(stored, Ok):
-            diff = diff_manifests(previous_entries, current_entries)
-            if not diff.empty:
-                drafts = mellow_records_for_diff(diff, build.build_id)
-                timestamp = built_at
-                for draft in drafts:
-                    try:
-                        rid = RecordId(f"rec-m03-build-{str(build.build_id)}-{draft.kind.value}")
-                        sid = SourceId(f"src-m03-build-{str(build.build_id)}-{draft.kind.value}")
-                        vid = MemoryVersionId(f"ver-m03-build-{str(build.build_id)}-{draft.kind.value}")
-                        source = MemorySource(
-                            sid,
-                            SourceKind.SYSTEM,
-                            timestamp,
-                            provenance_label=f"build:{str(build.build_id)}",
-                        )
-                        record = MemoryRecord(
-                            rid,
-                            "mellow",
-                            draft.kind.value,
-                            vid,
-                            sid,
-                            SensitivityClass.NORMAL,
-                            TopicState("general", False, sid, timestamp),
-                            timestamp,
-                            timestamp,
-                            lifecycle=LifecycleState.ACTIVE,
-                        )
-                        version = MemoryVersion(
-                            vid,
-                            rid,
-                            sid,
-                            f"digest-{str(build.build_id)}-{draft.kind.value}",
-                            timestamp,
-                            draft.content.encode("utf-8"),
-                            author=VersionAuthor.SYSTEM,
-                        )
-                        memory_service.append_record(record, source=source, version=version)
-                    except Exception:
-                        pass
+            stored = self_model.record_build(build, manifest_document)
+            if isinstance(stored, Ok):
+                diff = diff_manifests(previous_entries, current_entries)
+                if not diff.empty:
+                    drafts = mellow_records_for_diff(diff, build.build_id)
+                    timestamp = built_at
+                    for draft in drafts:
+                        try:
+                            rid = RecordId(f"rec-m03-build-{str(build.build_id)}-{draft.kind.value}")
+                            sid = SourceId(f"src-m03-build-{str(build.build_id)}-{draft.kind.value}")
+                            vid = MemoryVersionId(f"ver-m03-build-{str(build.build_id)}-{draft.kind.value}")
+                            source = MemorySource(
+                                sid,
+                                SourceKind.SYSTEM,
+                                timestamp,
+                                provenance_label=f"build:{str(build.build_id)}",
+                            )
+                            record = MemoryRecord(
+                                rid,
+                                "mellow",
+                                draft.kind.value,
+                                vid,
+                                sid,
+                                SensitivityClass.NORMAL,
+                                TopicState("general", False, sid, timestamp),
+                                timestamp,
+                                timestamp,
+                                lifecycle=LifecycleState.ACTIVE,
+                            )
+                            version = MemoryVersion(
+                                vid,
+                                rid,
+                                sid,
+                                f"digest-{str(build.build_id)}-{draft.kind.value}",
+                                timestamp,
+                                draft.content.encode("utf-8"),
+                                author=VersionAuthor.SYSTEM,
+                            )
+                            memory_service.append_record(record, source=source, version=version)
+                        except Exception:
+                            pass
     except Exception:
         pass
 
