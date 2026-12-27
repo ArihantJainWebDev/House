@@ -174,6 +174,36 @@ def test_plain_output_and_source_are_interface_only() -> None:
     assert "[completed: stop]" not in output.text
 
 
+def test_memory_commands_accept_text_forget_and_current_session_private_mode() -> None:
+    class MemoryClient(FakeClient):
+        session_id = "cli-session-1"
+
+        def __init__(self) -> None:
+            super().__init__({})
+            self.forget_payloads: list[Mapping[str, object]] = []
+            self.private_calls: list[tuple[str, bool | None]] = []
+
+        async def memory_forget(self, payload: Mapping[str, object]) -> Mapping[str, object]:
+            self.forget_payloads.append(dict(payload))
+            return {"forgotten": True, "count": 1}
+
+        async def private_mode(
+            self, session_id: str, active: bool | None
+        ) -> Mapping[str, object]:
+            self.private_calls.append((session_id, active))
+            return {"session_id": session_id, "active": bool(active)}
+
+    client = MemoryClient()
+    output = run(
+        client,
+        ["/memory forget coffee", "/memory private-mode on", "/memory private-mode off", EOFError()],
+    )
+    assert client.forget_payloads == [{"query": "coffee"}]
+    assert client.private_calls == [("cli-session-1", True), ("cli-session-1", False)]
+    assert "forgotten" in output.text
+    assert "private-mode" not in output.text or "Unknown memory subcommand" not in output.text
+
+
 def test_unexpected_client_failure_is_rendered_as_internal_error() -> None:
     class BrokenClient(FakeClient):
         def stream(self, message: str, trace_filter: str | None = None) -> AsyncIterator[Mapping[str, object]]:

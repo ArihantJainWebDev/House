@@ -11,7 +11,7 @@ from mellow.bootstrap.settings import Settings
 from mellow.bootstrap.wiring import build_core
 from mellow.adapters.provider_fake import ScriptedChatModel, text_reply
 from mellow.interfaces.launcher import launch
-from mellow.shared.types import Err
+from mellow.shared.types import Err, Ok
 
 
 def _settings(*, models=()) -> Settings:
@@ -142,6 +142,178 @@ def test_completed_exchange_is_recalled_after_core_restart(tmp_path: Path) -> No
         recall_messages = scripted.requests[-1].messages
         system = next(message.content for message in recall_messages if message.role == "system")
         assert "I like coffee" in system
+    finally:
+        second_core.close()
+
+
+def test_wiring_exposes_memory_controls_to_chat_model(tmp_path: Path) -> None:
+    scripted = ScriptedChatModel([text_reply("ok")])
+    result = build_core(
+        _settings(),
+        store_path=tmp_path / "manifest.sqlite3",
+        token="manifest-token",
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(result, Err)
+    core = result.value
+    try:
+        with TestClient(core.app) as client:
+            headers = {"Authorization": "Bearer manifest-token"}
+            response = client.post("/chat", headers=headers, json={"session_id": "s", "message": "hello"})
+            assert response.status_code == 200
+            capabilities = client.get("/manifest", headers=headers).json()["capabilities"]
+        assert any(
+            item["id"] == "memory_forget" and item["availability"] == "available"
+            for item in capabilities
+        )
+        offered = {tool.name for tool in scripted.requests[0].tools}
+        assert {"memory_forget", "memory_inspect", "private_mode"} <= offered
+    finally:
+        core.close()
+
+
+def test_chat_forget_command_removes_memory_content_across_restart(tmp_path: Path) -> None:
+    from mellow.memory.types import MemoryQuery
+
+    store_path = tmp_path / "forget.sqlite3"
+    token = "forget-token"
+    scripted = ScriptedChatModel(
+        [text_reply("Noted."), text_reply("I do not have a stored preference.")]
+    )
+    first = build_core(
+        _settings(),
+        store_path=store_path,
+        token=token,
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(first, Err)
+    first_core = first.value
+    try:
+        with TestClient(first_core.app) as client:
+            headers = {"Authorization": f"Bearer {token}"}
+            stored = client.post(
+                "/chat",
+                headers=headers,
+                json={"session_id": "terminal-a", "message": "I like coffee"},
+            )
+            assert stored.status_code == 200
+            assert json.loads(stored.text.splitlines()[-1])["kind"] == "completed"
+            forgotten = client.post(
+                "/chat",
+                headers=headers,
+                json={"session_id": "terminal-a", "message": "Forget coffee"},
+            )
+            assert forgotten.status_code == 200
+            events = [json.loads(line) for line in forgotten.text.splitlines()]
+            assert "".join(item.get("text", "") for item in events).startswith("Forgotten.")
+            assert events[-1]["kind"] == "completed"
+        # The deterministic control command must not call the hosted model.
+        assert len(scripted.requests) == 1
+    finally:
+        first_core.close()
+
+    restarted = build_core(
+        _settings(),
+        store_path=store_path,
+        token=token,
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(restarted, Err)
+    second_core = restarted.value
+    try:
+        with TestClient(second_core.app) as client:
+            response = client.post(
+                "/chat",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"session_id": "terminal-b", "message": "What do I like?"},
+            )
+            assert response.status_code == 200
+            assert json.loads(response.text.splitlines()[-1])["kind"] == "completed"
+        system = next(
+            message.content for message in scripted.requests[-1].messages if message.role == "system"
+        )
+        assert "I like coffee" not in system
+        assert "Forget coffee" not in system
+        active = second_core.memory_store.query(MemoryQuery(limit=100))
+        assert isinstance(active, Ok)
+        assert active.value == []
+    finally:
+        second_core.close()
+
+
+def test_chat_private_mode_prevents_persistence_across_restart(tmp_path: Path) -> None:
+    from mellow.memory.types import MemoryQuery
+
+    store_path = tmp_path / "private.sqlite3"
+    token = "private-token"
+    scripted = ScriptedChatModel(
+        [text_reply("Noted privately."), text_reply("I do not have that stored.")]
+    )
+    first = build_core(
+        _settings(),
+        store_path=store_path,
+        token=token,
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(first, Err)
+    first_core = first.value
+    try:
+        with TestClient(first_core.app) as client:
+            headers = {"Authorization": f"Bearer {token}"}
+            enabled = client.post(
+                "/chat",
+                headers=headers,
+                json={"session_id": "terminal-a", "message": "private mode on"},
+            )
+            assert enabled.status_code == 200
+            enabled_text = "".join(
+                json.loads(line).get("text", "") for line in enabled.text.splitlines()
+            )
+            assert "Private mode is ON" in enabled_text
+            assert len(scripted.requests) == 0
+            fact = client.post(
+                "/chat",
+                headers=headers,
+                json={
+                    "session_id": "terminal-a",
+                    "message": "My favorite color is ultramarine",
+                },
+            )
+            assert fact.status_code == 200
+            assert json.loads(fact.text.splitlines()[-1])["kind"] == "completed"
+            assert len(scripted.requests) == 1
+    finally:
+        first_core.close()
+
+    restarted = build_core(
+        _settings(),
+        store_path=store_path,
+        token=token,
+        provider_mode="scripted",
+        scripted_provider=scripted,
+    )
+    assert not isinstance(restarted, Err)
+    second_core = restarted.value
+    try:
+        with TestClient(second_core.app) as client:
+            response = client.post(
+                "/chat",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"session_id": "terminal-b", "message": "What is my favorite color?"},
+            )
+            assert response.status_code == 200
+            assert json.loads(response.text.splitlines()[-1])["kind"] == "completed"
+        system = next(
+            message.content for message in scripted.requests[-1].messages if message.role == "system"
+        )
+        assert "ultramarine" not in system.casefold()
+        active = second_core.memory_store.query(MemoryQuery(limit=100))
+        assert isinstance(active, Ok)
+        assert active.value == []
     finally:
         second_core.close()
 

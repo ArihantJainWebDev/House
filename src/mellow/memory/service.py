@@ -21,6 +21,7 @@ from mellow.memory.types import (
     ExchangeId,
     ExtractionJobId,
     CommandId,
+    LifecycleState,
     MemoryHit,
     MemoryInspection,
     MemoryQuery,
@@ -385,8 +386,25 @@ class MemoryService:
         text = turn.strip()
         if not text or "?" in text:
             return False
-        first = text.casefold().split()[0]
+        lowered = text.casefold()
+        # Owner memory-control commands are not facts to remember.  Storing
+        # "Forget coffee" as a memory record would make coffee reappear in
+        # later retrieval even after the original record was forgotten.
+        if lowered.startswith(
+            (
+                "forget ",
+                "forget about ",
+                "private mode",
+                "enable private mode",
+                "disable private mode",
+                "turn on private mode",
+                "turn off private mode",
+            )
+        ):
+            return False
+        first = lowered.split()[0]
         return first not in {
+            "forget",
             "what", "who", "where", "when", "why", "how",
             "do", "does", "did", "can", "could", "would", "should",
             "is", "are", "am", "was", "were", "have", "has", "had", "will",
@@ -625,6 +643,78 @@ class MemoryService:
             return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
 
     inspect_records = inspect
+
+    def forget_matching(self, text: str, *, limit: int = 10_000) -> Result[int, MemoryFailure]:
+        """Forget active normal records whose current content contains ``text``.
+
+        This is the state-backed implementation behind Owner phrased forget
+        requests such as "Forget coffee".  It reads current version content
+        locally, then forgets each matching record through the canonical store
+        forget operation so retrieval and profile projections are updated.
+        The returned count is the number of records transitioned to forgotten.
+        """
+        if not isinstance(text, str) or not text.strip() or len(text) > 200:
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        needle = " ".join(text.split()).casefold()
+        if not needle:
+            return Err(MemoryFailure(FailureCode.VALIDATION))
+        try:
+            result = self._store.query(
+                MemoryQuery(
+                    include_forgotten=False,
+                    direct_question=True,
+                    sensitivity=SensitivityClass.NORMAL,
+                    limit=limit,
+                )
+            )
+        except MemoryFailure as error:
+            return Err(error)
+        except Exception as exc:  # noqa: BLE001 - safe application boundary
+            return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+        if isinstance(result, Err):
+            return result
+        forgotten = 0
+        for hit in result.value:
+            if (
+                hit.lifecycle is LifecycleState.FORGOTTEN
+                or hit.sensitivity is not SensitivityClass.NORMAL
+            ):
+                continue
+            try:
+                versions = self._store.list_versions(hit.record_id)
+            except MemoryFailure as error:
+                return Err(error)
+            except Exception as exc:  # noqa: BLE001 - safe application boundary
+                return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+            if isinstance(versions, Err):
+                return versions
+            content = None
+            for version in versions.value:
+                if str(version.version_id) != str(hit.version_id):
+                    continue
+                payload = getattr(version, "encrypted_content", b"")
+                if isinstance(payload, (bytes, bytearray, memoryview)):
+                    try:
+                        content = bytes(payload).decode("utf-8")
+                    except UnicodeDecodeError:
+                        content = None
+                elif isinstance(payload, str):
+                    content = payload
+                break
+            if content is None or needle not in content.casefold():
+                continue
+            try:
+                outcome = self._store.forget(ForgetSelector(record_id=str(hit.record_id)))
+            except MemoryFailure as error:
+                return Err(error)
+            except Exception as exc:  # noqa: BLE001 - safe application boundary
+                return Err(MemoryFailure(FailureCode.STORAGE, detail=exc))
+            if isinstance(outcome, Err):
+                return outcome
+            forgotten += 1
+        return Ok(forgotten)
 
     def forget(self, selector: ForgetSelector) -> Result[None, MemoryFailure]:
         """Change canonical lifecycle state so retrieval/profile filters exclude it."""

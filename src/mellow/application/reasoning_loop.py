@@ -356,6 +356,23 @@ class ReasoningLoop:
             yield Failed("context_invalid", safe_message="The request context is invalid.")
             return
 
+        command = (
+            self._memory_control_command(current.content)
+            if self._memory_service is not None
+            else None
+        )
+        if command is not None:
+            reply = self._run_memory_control_command(command, session_id)
+            if reply is not None:
+                self._emit(trace, EventKind.REPLY_DELTA, {"chars": len(reply)})
+                yield TextDelta(reply)
+                self._emit(trace, EventKind.REPLY_COMPLETED, {
+                    "finish_reason": "stop", "chars": len(reply), "chunks": 1,
+                })
+                yield Completed("stop", len(reply), 1)
+                self._persist_exchange(trace, session_id, current, [reply], captured)
+                return
+
         req_id = request_id or str(new_request_id())
         total_text: list[str] = []
         chunks = 0
@@ -485,6 +502,84 @@ class ReasoningLoop:
                 "omitted_memories": assembled.value.omitted_memories,
                 "reduced_context": assembled.value.reduced_context,
             })
+
+    @staticmethod
+    def _memory_control_command(text: str) -> tuple[str, str] | None:
+        """Recognize deterministic Owner memory-control commands.
+
+        Forgetting and Private Mode are store/session state operations
+        (Requirement 2.3), not model instructions.  Handling these phrases
+        locally keeps them reliable even when a hosted model is unavailable and
+        prevents the command text itself from becoming a memory record.
+        """
+        cleaned = " ".join(text.strip().split())
+        if not cleaned or "?" in cleaned:
+            return None
+        lowered = cleaned.casefold().rstrip(".!").strip()
+        private_states = {
+            "private mode": "status",
+            "private mode status": "status",
+            "private mode on": "on",
+            "private mode enable": "on",
+            "enable private mode": "on",
+            "turn on private mode": "on",
+            "private mode off": "off",
+            "private mode disable": "off",
+            "disable private mode": "off",
+            "turn off private mode": "off",
+        }
+        if lowered in private_states:
+            return ("private_mode", private_states[lowered])
+        for prefix in ("please forget ", "forget "):
+            if lowered.startswith(prefix):
+                topic = cleaned[len(prefix):].strip(" .!\"'")
+                if topic.casefold().startswith("about "):
+                    topic = topic[6:].strip(" .!\"'")
+                if (
+                    topic
+                    and len(topic) <= 120
+                    and topic.casefold()
+                    not in {"it", "this", "that", "everything", "all", "nothing"}
+                ):
+                    return ("forget", topic)
+                return None
+        return None
+
+    def _run_memory_control_command(
+        self, command: tuple[str, str], session_id: SessionId | None
+    ) -> str | None:
+        service = self._memory_service
+        if service is None:
+            return None
+        kind, value = command
+        if kind == "forget":
+            result = service.forget_matching(value)
+            if isinstance(result, Err):
+                return "I could not forget that because memory storage returned an error."
+            count = result.value
+            if count:
+                return (
+                    f"Forgotten. I removed {count} memory record(s) matching "
+                    f"\"{value}\" from recall."
+                )
+            return f"No stored memory matched \"{value}\". Nothing was forgotten."
+        if session_id is None:
+            return "Private mode is available only for an identified chat session."
+        if value == "status":
+            active = service.is_private_mode(session_id)
+        elif value == "on":
+            active = service.enable_private_mode(session_id).active
+        else:
+            active = service.disable_private_mode(session_id).active
+        if active:
+            return (
+                "Private mode is ON for this session. New messages will not be "
+                "saved to memory."
+            )
+        return (
+            "Private mode is OFF for this session. New messages will be saved "
+            "to memory again."
+        )
 
     @staticmethod
     def _update_state(state: ConversationState | None, current: Message, text: Sequence[str]) -> None:

@@ -181,15 +181,6 @@ def build_core(
             provider == "local" and settings.local_base_url is not None
         ) or (provider != "local" and keys.get(provider) is not None)
         provider_checks.append(_ProviderHealth(provider, available))
-    tool_checks = [_ToolHealth(registry.get(spec.name)) for spec in registry.specifications()]
-    monitor = HealthMonitor(provider_checks, tool_checks, now)
-    # Health checks are local and deterministic.  A factory is synchronous, so
-    # take the same safe direct observations for the initial manifest.
-    health: dict[str, HealthStatus] = {check.name: (HealthStatus.available(check.name) if check._available else HealthStatus.unavailable(check.name, "not_configured")) for check in provider_checks}  # type: ignore[attr-defined]
-    health.update({check.name: check.tool.health() for check in tool_checks})
-    built_manifest = build_manifest(registry, health, now.now_utc())
-    if isinstance(built_manifest, Err):
-        return Err(built_manifest.error)
 
     # Use separate database files for trace store and memory store to avoid
     # schema version conflicts. Trace store only knows v1 migrations; memory store
@@ -280,6 +271,22 @@ def build_core(
         profile_projector,
         provider,
     )
+    # Build the manifest after every feature tool is registered, so the
+    # capability manifest and model tool list include memory controls.
+    tool_checks = [_ToolHealth(registry.get(spec.name)) for spec in registry.specifications()]
+    monitor = HealthMonitor(provider_checks, tool_checks, now)
+    health: dict[str, HealthStatus] = {
+        check.name: (
+            HealthStatus.available(check.name)
+            if check._available
+            else HealthStatus.unavailable(check.name, "not_configured")
+        )
+        for check in provider_checks
+    }  # type: ignore[attr-defined]
+    health.update({check.name: check.tool.health() for check in tool_checks})
+    built_manifest = build_manifest(registry, health, now.now_utc())
+    if isinstance(built_manifest, Err):
+        return Err(built_manifest.error)
     sessions: dict[str, ConversationState] = {}
     query = QueryContext(registry, built_manifest.value, health)
     app = create_api_app(

@@ -439,6 +439,17 @@ def create_app(
             if len(body) > max_body_bytes:
                 return _safe_error("body_too_large", "Request is too large.", 400)
             payload = json.loads(body) if body else {}
+            query = payload.get("query")
+            if query is not None:
+                if not isinstance(query, str) or not query.strip():
+                    return _safe_error("validation", "Forget query must be a non-empty string.", 400)
+                result = memory_service.forget_matching(query)
+                if isinstance(result, Err):
+                    code = result.error.failure_code.value
+                    status = 400 if code == "memory_validation" else 500
+                    return _safe_error(code, "Forget failed.", status)
+                count = result.value
+                return JSONResponse({"forgotten": count > 0, "count": count})
             from mellow.ports.memory import ForgetSelector
             selector = ForgetSelector(
                 subject_key=payload.get("subject_key"),

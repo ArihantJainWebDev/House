@@ -41,6 +41,11 @@ class HttpChatClient:
         self._session_id = session_id or uuid.uuid4().hex
         self._client = httpx.AsyncClient(base_url=self._base_url, headers={"Authorization": f"Bearer {token}"}, trust_env=False)
 
+    @property
+    def session_id(self) -> str:
+        """Return the chat session id this client sends with every message."""
+        return self._session_id
+
     async def stream(self, message: str, trace_filter: str | None = None) -> AsyncIterator[Mapping[str, Any]]:
         del trace_filter
         async with self._client.stream("POST", "chat", json={"message": message, "session_id": self._session_id}) as response:
@@ -241,13 +246,21 @@ async def _handle_memory_command(client: HttpChatClient, output: Output, message
 
         elif subcommand == "forget":
             payload = {}
+            free_text = []
             for part in parts[2:]:
                 if "=" in part:
                     key, value = part.split("=", 1)
                     if key in {"subject_key", "source_id", "record_id", "version_id"}:
                         payload[key] = value
+                    elif key == "query":
+                        payload["query"] = value
+                        free_text.clear()
+                else:
+                    free_text.append(part)
+            if free_text and not payload:
+                payload["query"] = " ".join(free_text)
             if not payload:
-                _write(output, "Usage: /memory forget subject_key=... [source_id=...] [record_id=...] [version_id=...]")
+                _write(output, "Usage: /memory forget <text> | subject_key=... [source_id=...] [record_id=...] [version_id=...]")
                 return
             result = await client.memory_forget(payload)
             _write(output, json.dumps(result, indent=2))
@@ -277,16 +290,28 @@ async def _handle_memory_command(client: HttpChatClient, output: Output, message
             _write(output, json.dumps(result, indent=2))
 
         elif subcommand == "private-mode":
-            if len(parts) < 3:
-                _write(output, "Usage: /memory private-mode <session_id> [active=true|false]")
-                return
-            session_id = parts[2]
+            client_session = getattr(client, "session_id", None)
+            tokens = parts[2:]
             active = None
-            for part in parts[3:]:
-                if "=" in part:
-                    key, value = part.split("=", 1)
-                    if key == "active":
-                        active = value.lower() == "true"
+            if len(tokens) == 1 and tokens[0].lower() in {"on", "off", "status", "enable", "disable"}:
+                if not isinstance(client_session, str) or not client_session:
+                    _write(output, "Usage: /memory private-mode <session_id> [active=true|false]")
+                    return
+                state = tokens[0].lower()
+                session_id = client_session
+                active = True if state in {"on", "enable"} else False if state in {"off", "disable"} else None
+            elif not tokens:
+                if not isinstance(client_session, str) or not client_session:
+                    _write(output, "Usage: /memory private-mode on|off|status | <session_id> [active=true|false]")
+                    return
+                session_id = client_session
+            else:
+                session_id = tokens[0]
+                for part in tokens[1:]:
+                    if "=" in part:
+                        key, value = part.split("=", 1)
+                        if key == "active":
+                            active = value.lower() == "true"
             result = await client.private_mode(session_id, active)
             _write(output, json.dumps(result, indent=2))
 

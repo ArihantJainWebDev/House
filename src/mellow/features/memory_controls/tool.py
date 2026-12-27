@@ -22,6 +22,7 @@ from mellow.memory.types import (
     MemorySource,
     MemoryVersion,
     RecordId,
+    SessionId,
     SourceId,
     SourceKind,
     TopicState,
@@ -194,11 +195,16 @@ class _InspectMemoryTool:
 
 class _ForgetMemoryTool:
     name = "memory_forget"
-    description = "Forget memory records matching a selector"
+    description = (
+        "Forget memory records by content query (for example 'coffee') or by "
+        "an exact metadata selector (subject_key, source_id, record_id, "
+        "version_id)."
+    )
     permission = PermissionCategory.DESTRUCTIVE
     schema = {
         "type": "object",
         "properties": {
+            "query": {"type": "string"},
             "subject_key": {"type": "string"},
             "source_id": {"type": "string"},
             "record_id": {"type": "string"},
@@ -216,6 +222,14 @@ class _ForgetMemoryTool:
 
     async def invoke(self, args: Mapping[str, object], context: ToolContext) -> ToolResult:
         del context
+        query = args.get("query")
+        if query is not None:
+            if not isinstance(query, str) or not query.strip():
+                return ToolResult.error("validation")
+            result = self._memory_service.forget_matching(query)
+            if isinstance(result, Err):
+                return ToolResult.error(result.error.failure_code.value)
+            return ToolResult.ok({"forgotten": result.value > 0, "count": result.value})
         selector = ForgetSelector(
             subject_key=args.get("subject_key"),
             source_id=args.get("source_id"),
@@ -320,16 +334,17 @@ class _PrivateModeTool:
         del context
         session_id = args.get("session_id")
         active = args.get("active")
-        if not isinstance(session_id, str):
+        if not isinstance(session_id, str) or not session_id.strip():
             return ToolResult.error("validation")
+        typed_session = SessionId(session_id)
         if active is True:
-            state = self._memory_service.enable_private_mode(session_id)
+            state = self._memory_service.enable_private_mode(typed_session)
         elif active is False:
-            state = self._memory_service.disable_private_mode(session_id)
+            state = self._memory_service.disable_private_mode(typed_session)
         else:
-            state = self._memory_service.is_private_mode(session_id)
-            return ToolResult.ok({"session_id": session_id, "active": state})
-        return ToolResult.ok({"session_id": session_id, "active": state.is_active})
+            is_active = self._memory_service.is_private_mode(typed_session)
+            return ToolResult.ok({"session_id": session_id, "active": is_active})
+        return ToolResult.ok({"session_id": session_id, "active": state.active})
 
 
 class _ProfileTool:

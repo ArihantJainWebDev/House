@@ -221,6 +221,24 @@ class TestMemoryForget:
         assert response.status_code == 200
         assert response.json()["forgotten"] is True
 
+    def test_forget_with_content_query(self, client: TestClient, populated_store: SqliteMemoryStore):
+        response = client.post(
+            "/memory/forget",
+            json={"query": "updated"},
+            headers={"Authorization": "Bearer test-token"},
+        )
+        assert response.status_code == 200
+        assert response.json() == {"forgotten": True, "count": 1}
+
+    def test_forget_with_unmatched_content_query(self, client: TestClient, populated_store: SqliteMemoryStore):
+        response = client.post(
+            "/memory/forget",
+            json={"query": "no-such-content"},
+            headers={"Authorization": "Bearer test-token"},
+        )
+        assert response.status_code == 200
+        assert response.json() == {"forgotten": False, "count": 0}
+
 
 class TestMemoryExport:
     def test_export_requires_auth(self, client: TestClient):
