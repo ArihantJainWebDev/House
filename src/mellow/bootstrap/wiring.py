@@ -80,6 +80,7 @@ class CoreApplication:
     memory_service: Any = None
     backup_service: Any = None
     self_model: Any = None
+    learning_engine: Any = None
 
     def close(self) -> None:
         self.sessions.clear()
@@ -256,16 +257,26 @@ def build_core(
     # "why did you say that" from stored traces.  Degrades silently so the
     # launch never fails because of the self-awareness store.
     self_model: SelfModelService | None = None
+    learning_engine: LearningEngine | None = None
     try:
+        from mellow.adapters.sqlite_behavior_settings import SqliteBehaviorSettings
         from mellow.adapters.sqlite_build_store import SqliteBuildStore
         from mellow.adapters.sqlite_evaluation_history import SqliteEvaluationHistoryStore
+        from mellow.adapters.sqlite_feedback_store import SqliteFeedbackStore
+        from mellow.adapters.sqlite_learned_change_store import SqliteLearnedChangeStore
         from mellow.domain.self_model.service import SelfModelService
+        from mellow.learning.service import LearningEngine
 
         build_store = SqliteBuildStore(store.value.connection)
         eval_history = SqliteEvaluationHistoryStore(store.value.connection)
+        feedback_store = SqliteFeedbackStore(store.value.connection)
+        change_store = SqliteLearnedChangeStore(store.value.connection)
+        settings = SqliteBehaviorSettings(store.value.connection)
         self_model = SelfModelService(build_store, evaluation_history_store=eval_history, trace_store=store.value)
+        learning_engine = LearningEngine(feedback_store, change_store, settings)
     except Exception:
         self_model = None
+        learning_engine = None
     loop = ReasoningLoop(
         assembler,
         provider,
@@ -426,7 +437,7 @@ def build_core(
         profile_projector=profile_projector,
         provider=provider,
     )
-    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, memory.value, bus, emitter, provider, sessions, memory_service, backup_service, self_model))
+    return Ok(CoreApplication(app, loop, registry, monitor, query, built_manifest.value, store.value, memory.value, bus, emitter, provider, sessions, memory_service, backup_service, self_model, learning_engine))
 
 
 @dataclass(slots=True)

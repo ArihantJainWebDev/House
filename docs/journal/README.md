@@ -899,3 +899,44 @@ Chat opened, Trace opened, multiple messages worked, the expected structured eve
 **Known limitations:** Build version/commit are placeholders.
 
 **Commit:** `checkpoint(m03): add separated personality records` on `main` (this commit). Pushed: yes.
+
+## 2026-12-27 — M03 CP5 — Feedback capture, gated learned changes, revert — Checkpoint committed and pushed
+
+**Session goal:** Complete M03 CP5: feedback capture, bounded learned changes, evaluation gate, activation, revert. Gate passed and checkpoint committed.
+
+**Tasks attempted:** 6.1–6.7 (all CP5 tasks).
+
+**What was built:**
+
+- `src/mellow/learning/service.py` — `LearningEngine` coordinating feedback capture, deterministic derivation, evaluation gating, activation, and revert.
+- `src/mellow/adapters/sqlite_feedback_store.py` — `FeedbackStore` adapter over a new `feedback` table.
+- `src/mellow/adapters/sqlite_learned_change_store.py` — `LearnedChangeStore` adapter over a new `learned_changes` table (append-oriented: revert marks `reverted`).
+- `src/mellow/adapters/sqlite_behavior_settings.py` — `BehaviorSettings` adapter over a new `behavior_settings` table with bounded settings (reply_detail, tool_detail, memory_recency_weight, range [0,1]).
+- `src/mellow/bootstrap/wiring.py` — `build_core` constructs all M03 stores and `LearningEngine`, exposes `learning_engine` on `CoreApplication`.
+- `src/mellow/learning/types.py` — Added `__str__` to `SettingKey` and `SettingValue` for correct string round-trips.
+- `src/mellow/adapters/sqlite_learned_change_store.py` — Fixed missing `FeedbackId` import.
+- Tests: `tests/unit/test_learning_engine.py` (12 tests), `tests/integration/test_m03_feedback_learning.py` (3 tests).
+- `docs/evidence/m03-cp5-feedback-learning.md` — evidence record from real output.
+
+**Tests run:**
+
+| Command | Kind | Result |
+| --- | --- | --- |
+| `.venv\\Scripts\\mellow-verify.exe` | local | architecture `6 kept, 0 broken`; tests `1935 passed, 3 skipped, 10 deselected`; evaluation `OVERALL score 1.000 verdict PASS`; exit 0 |
+
+**Evaluation:** Full gate passed: architecture PASS, tests PASS, evaluation PASS.
+
+**Bugs found and fixed during CP5:**
+
+1. **Missing `FeedbackId` import** in `sqlite_learned_change_store.py` — `_row_to_change` used `FeedbackId(f)` but `FeedbackId` was not imported, causing `NameError` ? `STORAGE` error on every `active()` call.
+2. **Timestamp format mismatch** — `_stamp()` used `isoformat(timespec="seconds")` (no microseconds) but `parse_timestamp()` requires microseconds (`\.\d{6}Z`). Fixed both `sqlite_learned_change_store._stamp` and `sqlite_feedback_store.append` to use `timespec="microseconds"`.
+3. **`str(SettingKey)` returned dataclass repr** — `str(SettingKey("reply_detail"))` returned `"SettingKey(value='reply_detail')"` instead of `"reply_detail"`. Added `__str__` to `SettingKey` and `SettingValue` returning `self.value`/`self.text`.
+4. **`__str__` also needed for `SettingValue`** — used in `SqliteBehaviorSettings.apply` for key comparison.
+
+**Decisions:** No new Decision Record. Learned changes are bounded data-level adjustments to named settings (reply_detail, tool_detail, memory_recency_weight), each range-validated to [0, 1]. No code or prompt self-modification.
+
+**Assumptions still unverified:** CP5 is built and gate-passed but not Owner-reviewed. Feedback learning is untested with real Owner conversations (only fictional data).
+
+**Known limitations:** Build version/commit are placeholders. The feedback tool/API/CLI boundary (tool registration, Chat CLI command) is not yet wired; `LearningEngine.record_feedback` is the programmatic entry point.
+
+**Commit:** `checkpoint(m03): add gated feedback learning` on `main` (this commit). Pushed: yes.

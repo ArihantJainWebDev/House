@@ -364,6 +364,9 @@ class SettingKey:
     def __hash__(self) -> int:
         return hash(self.value)
 
+    def __str__(self) -> str:
+        return self.value
+
 
 @dataclass(frozen=True, slots=True)
 class SettingValue:
@@ -376,6 +379,9 @@ class SettingValue:
         if not isinstance(self.key, SettingKey):
             raise TypeError("key must be a SettingKey")
         _require_safe_text(self.text, field="text", regex=_SAFE_TEXT, max_length=MAX_SETTING_VALUE_TEXT)
+
+    def __str__(self) -> str:
+        return self.text
 
 
 @dataclass(frozen=True, slots=True)

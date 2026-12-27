@@ -75,8 +75,8 @@ class LearningEngine:
         """
         try:
             feedback_result = self._feedback_store.get(feedback_id)
-            if isinstance(feedback_result, Err) or feedback_result.value is None:
-                return Err(LearningFailure(FailureCode.NOT_FOUND))
+            if isinstance(feedback_result, Err):
+                return Err(feedback_result.error)
             feedback = feedback_result.value
         except Exception:  # noqa: BLE001 - degrade
             return Err(LearningFailure(FailureCode.STORAGE))
@@ -88,7 +88,6 @@ class LearningEngine:
         derived_at = feedback.created_at
         try:
             if feedback.kind is FeedbackKind.DISMISSAL:
-                # Dismissal of a verbose tool reply lowers tool detail within range.
                 current = self._settings.current(SettingKey("tool_detail"))
                 if isinstance(current, Err):
                     return Err(current.error)
@@ -107,7 +106,6 @@ class LearningEngine:
                     )
                 )
             elif feedback.kind is FeedbackKind.CORRECTION:
-                # Correction of a factual reply lowers reply detail within range.
                 current = self._settings.current(SettingKey("reply_detail"))
                 if isinstance(current, Err):
                     return Err(current.error)
@@ -126,7 +124,6 @@ class LearningEngine:
                     )
                 )
             elif feedback.kind is FeedbackKind.RATING:
-                # Low rating adjusts memory recency weight within range.
                 current = self._settings.current(SettingKey("memory_recency_weight"))
                 if isinstance(current, Err):
                     return Err(current.error)
